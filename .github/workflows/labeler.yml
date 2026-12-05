@@ -1,11 +1,16 @@
 name: Label PR
 
+# pull_request, not pull_request_target: GitHub blocks pull_request_target on
+# public repos by default, and labelling needs no secrets. Same-repo PRs still
+# get the write permission declared below.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 jobs:
   label:
+    # Fork PRs only get a read-only token, so skip them instead of failing.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
