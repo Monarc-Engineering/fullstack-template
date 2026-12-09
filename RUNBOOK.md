@@ -228,31 +228,32 @@ The backend compiles to a single binary. Choose one deployment model:
 
 ### Option A — Docker (recommended)
 
-```dockerfile
-FROM golang:1.26-alpine AS build
-WORKDIR /app
-COPY . .
-RUN go build -o /server ./cmd/api
+`backend/Dockerfile` builds a small, non-root, shell-less image (distroless) holding two static binaries:
 
-FROM alpine:3.21
-COPY --from=build /server /server
-EXPOSE 8080
-CMD ["/server"]
-```
+| Binary | Purpose |
+|---|---|
+| `/api` | The HTTP server — the image's default command. Listens on `$PORT` (default `8080`). |
+| `/migrate` | The goose CLI with every SQL migration embedded. Run `/migrate up` before the new version takes traffic. |
 
 ```bash
-docker build -t fullstack-backend:latest .
-docker push <registry>/fullstack-backend:latest
-# Deploy image to Railway, Fly.io, Cloud Run, ECS, etc.
+cd backend
+docker build -t backend:local .
+
+# Same env as the API; DATABASE_URL or the BLUEPRINT_DB_* fields
+docker run --rm -e DATABASE_URL backend:local /migrate up
+docker run --rm -p 8080:8080 -e DATABASE_URL -e ENV=production backend:local
 ```
+
+The build context is `backend/`; `.dockerignore` keeps `.env` files and local tooling out of it. Base images are pinned by digest and kept current by Renovate.
 
 ### Option B — Binary on a VM
 
 ```bash
 cd backend
-GOOS=linux GOARCH=amd64 go build -o server-linux ./cmd/api
-scp server-linux user@host:/opt/app/server
-ssh user@host "systemctl restart app"
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o server-linux ./cmd/api
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o migrate-linux ./cmd/migrate   # migrations embedded
+scp server-linux migrate-linux user@host:/opt/app/
+ssh user@host "cd /opt/app && ./migrate-linux up && systemctl restart app"
 ```
 
 ### Environment injection
