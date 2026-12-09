@@ -16,8 +16,8 @@ sources:
 
 | Package | Version |
 |---|---|
-| `github.com/getsentry/sentry-go` | v0.46.2 |
-| `github.com/getsentry/sentry-go/gin` | v0.46.2 |
+| `github.com/getsentry/sentry-go` | v0.50.0 |
+| `github.com/getsentry/sentry-go/gin` | v0.50.0 |
 
 ## What is reported
 
