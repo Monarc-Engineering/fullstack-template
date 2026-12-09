@@ -86,4 +86,16 @@ describe('LoginForm', () => {
       expect(flow.completeSignIn).not.toHaveBeenCalled()
     })
   })
+
+  it('goes back to where the visitor was headed', async () => {
+    vi.clearAllMocks()
+    flow.completeSignIn.mockResolvedValue(true)
+    vi.mocked(signInWithEmailAndPassword).mockResolvedValue({ user: { uid: 'u1' } } as never)
+    render(<LoginForm redirectTo="/settings?tab=billing" />)
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText(/email/i), 'ada@example.com')
+    await user.type(screen.getByLabelText(/password/i), 'correct horse')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+    await vi.waitFor(() => expect(flow.push).toHaveBeenCalledWith('/settings?tab=billing'))
+  })
 })

@@ -19,7 +19,12 @@ import { getFirebaseAuth } from '@/lib/firebase'
 import { completeSignIn } from '../complete-sign-in'
 import { loginSchema, type LoginFormValues } from '../validation'
 
-export function LoginForm() {
+export interface LoginFormProps {
+  /** Where to go once signed in; already checked with safeRedirect. */
+  redirectTo?: string
+}
+
+export function LoginForm({ redirectTo = '/dashboard' }: LoginFormProps) {
   const router = useRouter()
 
   const form = useForm<LoginFormValues>({
@@ -38,7 +43,7 @@ export function LoginForm() {
         toast.error('Sign-in failed. Please try again.')
         return
       }
-      router.push('/dashboard')
+      router.push(redirectTo)
       router.refresh()
     } catch {
       toast.error('Invalid email or password')

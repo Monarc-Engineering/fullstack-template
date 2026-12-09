@@ -19,7 +19,12 @@ import { getFirebaseAuth } from '@/lib/firebase'
 import { completeSignIn } from '../complete-sign-in'
 import { registerSchema, type RegisterFormValues } from '../validation'
 
-export function RegisterForm() {
+export interface RegisterFormProps {
+  /** Where to go once signed in; already checked with safeRedirect. */
+  redirectTo?: string
+}
+
+export function RegisterForm({ redirectTo = '/dashboard' }: RegisterFormProps) {
   const router = useRouter()
 
   const form = useForm<RegisterFormValues>({
@@ -41,7 +46,7 @@ export function RegisterForm() {
         router.push('/login')
         return
       }
-      router.push('/dashboard')
+      router.push(redirectTo)
       router.refresh()
     } catch (err) {
       const code = (err as { code?: string }).code

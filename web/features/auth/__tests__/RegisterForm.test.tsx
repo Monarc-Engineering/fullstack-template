@@ -90,4 +90,18 @@ describe('RegisterForm', () => {
       expect(flow.toastError).toHaveBeenCalled()
     })
   })
+
+  it('goes back to where the visitor was headed', async () => {
+    vi.clearAllMocks()
+    flow.completeSignIn.mockResolvedValue(true)
+    vi.mocked(createUserWithEmailAndPassword).mockResolvedValue({ user: { uid: 'n1' } } as never)
+    render(<RegisterForm redirectTo="/settings?tab=billing" />)
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText(/^name$/i), 'Ada Lovelace')
+    await user.type(screen.getByLabelText(/^email$/i), 'ada@example.com')
+    await user.type(screen.getByLabelText(/^password$/i), 'password123')
+    await user.type(screen.getByLabelText(/confirm password/i), 'password123')
+    await user.click(screen.getByRole('button', { name: /create account/i }))
+    await vi.waitFor(() => expect(flow.push).toHaveBeenCalledWith('/settings?tab=billing'))
+  })
 })

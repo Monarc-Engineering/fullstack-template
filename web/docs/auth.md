@@ -7,6 +7,9 @@ sources:
   - lib/firebase.ts
   - lib/firebase-admin.ts
   - proxy.ts
+  - lib/safe-redirect.ts
+  - app/(auth)/login/page.tsx
+  - app/(auth)/register/page.tsx
   - server/trpc.ts
   - server/routers/auth.ts
   - features/auth/actions.ts
@@ -39,7 +42,13 @@ Firebase Auth end to end, with **Firebase session cookies** for the server. No N
 1. The browser signs in with the Firebase client SDK (`signInWithEmailAndPassword`, `createUserWithEmailAndPassword`, or `signInWithPopup` with Google).
 2. `completeSignIn(user)` (`features/auth/complete-sign-in.ts`) gets the user's ID token and calls the `startSession(idToken)` Server Action.
 3. `createSession` (`lib/session.ts`) verifies the ID token with firebase-admin, **refuses it unless the sign-in happened in the last 5 minutes** (Firebase's guidance — a token stolen later can't become a long session), mints a session cookie with `createSessionCookie`, and sets it.
-4. If the server refuses, `completeSignIn` signs out of Firebase too, so the browser and the server never disagree. Otherwise the form navigates to `/dashboard` and calls `router.refresh()`.
+4. If the server refuses, `completeSignIn` signs out of Firebase too, so the browser and the server never disagree. Otherwise the form navigates to its `redirectTo` and calls `router.refresh()`.
+
+## Returning to where the visitor was headed
+
+`proxy.ts` sends a signed-out visitor to `/login?callbackUrl=<path and query>`. The login and register pages read it, pass it through `safeRedirect(callbackUrl, '/dashboard')` (`lib/safe-redirect.ts`), and give the result to `LoginForm`, `RegisterForm` and `GoogleSignInButton` as `redirectTo`. The link between the two pages carries it along.
+
+`safeRedirect` only accepts same-origin paths: absolute URLs, protocol-relative `//host`, backslashes and control characters (which browsers strip, turning `/\t/evil.test` into `//evil.test`) all fall back to `/dashboard`, so a crafted sign-in link can't send someone to another site.
 
 Registration calls `completeSignIn(user, { refreshToken: true })` after `updateProfile`, so the session's claims include the new display name.
 

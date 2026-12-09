@@ -61,4 +61,13 @@ describe('GoogleSignInButton', () => {
       expect(flow.toastError).not.toHaveBeenCalled()
     })
   })
+
+  it('goes back to where the visitor was headed', async () => {
+    vi.clearAllMocks()
+    flow.completeSignIn.mockResolvedValue(true)
+    vi.mocked(signInWithPopup).mockResolvedValue({ user: { uid: 'g1' } } as never)
+    render(<GoogleSignInButton redirectTo="/settings?tab=billing" />)
+    await userEvent.setup().click(screen.getByRole('button', { name: /continue with google/i }))
+    await vi.waitFor(() => expect(flow.push).toHaveBeenCalledWith('/settings?tab=billing'))
+  })
 })

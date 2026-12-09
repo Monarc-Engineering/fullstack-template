@@ -10,7 +10,12 @@ import { completeSignIn } from '../complete-sign-in'
 
 const POPUP_DISMISSED = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request'])
 
-export function GoogleSignInButton() {
+export interface GoogleSignInButtonProps {
+  /** Where to go once signed in; already checked with safeRedirect. */
+  redirectTo?: string
+}
+
+export function GoogleSignInButton({ redirectTo = '/dashboard' }: GoogleSignInButtonProps) {
   const router = useRouter()
   const [isPending, setIsPending] = useState(false)
 
@@ -19,7 +24,7 @@ export function GoogleSignInButton() {
     try {
       const result = await signInWithPopup(getFirebaseAuth(), new GoogleAuthProvider())
       if (await completeSignIn(result.user)) {
-        router.push('/dashboard')
+        router.push(redirectTo)
         router.refresh()
       } else {
         toast.error('Sign-in failed. Please try again.')
