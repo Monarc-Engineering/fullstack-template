@@ -24,6 +24,7 @@ Each ADR follows this structure:
 | [0006](0006-redis-asynq.md) | Redis + Asynq for background jobs and event streaming | Accepted |
 | [0007](0007-testcontainers.md) | Testcontainers for backend integration tests | Accepted |
 | [0008](0008-cloudflare-r2.md) | Cloudflare R2 for object storage | Accepted |
+| [0009](0009-firebase-session-cookies.md) | Firebase session cookies replace NextAuth on the web | Accepted |
 
 ## Adding a new ADR
 
