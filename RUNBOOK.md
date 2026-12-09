@@ -81,6 +81,8 @@ Production accounts required:
 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Yes | Firebase client config |
 | `BACKEND_URL` | Yes | Go backend URL (server-side only) |
 | `NEXT_PUBLIC_BACKEND_URL` | Yes | Go backend URL (client-side) |
+| `NEXT_PUBLIC_SITE_URL` | Yes (production) | Canonical URL, e.g. `https://app.example.com` — metadata, robots.txt, sitemap, manifest |
+| `NEXT_PUBLIC_NO_INDEX` | Staging | `true` keeps search engines out of the deployment |
 | `NEXT_PUBLIC_SENTRY_DSN` | No | Sentry DSN |
 | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` / `NEXT_PUBLIC_POSTHOG_HOST` | No | PostHog product analytics — production only; both unset turns it off (`web/docs/analytics.md`) |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | No | `staging` on the staging deployment; defaults to the platform's environment |
@@ -138,6 +140,7 @@ See [Deploying the backend](#deploying-the-backend).
 Run through this before going live with any project based on this template.
 
 ### Configuration
+- [ ] `NEXT_PUBLIC_SITE_URL` is the production URL, and staging sets `NEXT_PUBLIC_NO_INDEX=true` (check `/robots.txt` on each)
 - [ ] `ENV` is set to `production` — enables JSON logging and disables `/debug/pprof` and `/admin/queues`
 - [ ] `CORS_ALLOWED_ORIGINS` lists your exact domain(s) — never `*` in production
 - [ ] `BLUEPRINT_DB_SSLMODE` is `require`

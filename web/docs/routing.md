@@ -1,6 +1,6 @@
 ---
 topic: routing
-last_verified: 2026-06-25
+last_verified: 2026-12-10
 sources:
   - app/layout.tsx
   - app/page.tsx
@@ -93,3 +93,15 @@ Three special files handle runtime errors and missing routes at the root segment
 `error.tsx` and `global-error.tsx` must have `"use client"` at the top — Next.js requires error boundaries to be Client Components. `not-found.tsx` has no such requirement and is a Server Component.
 
 `error.digest` is an opaque server-generated hash surfaced in both the UI and server logs; display it as a reference string when present so users can report it.
+
+## robots.txt, sitemap and web manifest
+
+Generated from `lib/site.ts`, the one place for the site's name, description and canonical URL (also used by the root layout's `metadata`, with `metadataBase` and a `%s | <name>` title template):
+
+| File | Serves | Content |
+|---|---|---|
+| `app/robots.ts` | `/robots.txt` | Allows `/`, keeps `PRIVATE_PATHS` (`/api/`, `/dashboard`, `/settings`) out, points at the sitemap. Disallows everything when `allowIndexing()` is false: `NEXT_PUBLIC_NO_INDEX=true` (set on staging) or a Vercel preview. |
+| `app/sitemap.ts` | `/sitemap.xml` | `PUBLIC_PAGES` as absolute URLs — add public pages there as you build them. |
+| `app/manifest.ts` | `/manifest.webmanifest` | Name, description, `start_url`, standalone display, the favicon. |
+
+`SITE.url` is `NEXT_PUBLIC_SITE_URL`, else Vercel's production domain, else `http://localhost:3000`.
