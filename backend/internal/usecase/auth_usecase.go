@@ -11,9 +11,12 @@ type FirebaseToken struct {
 	Claims   map[string]any `json:"claims"`
 }
 
-// FirebaseTokenVerifier can verify a raw Firebase ID token string.
+// FirebaseTokenVerifier verifies the two kinds of Firebase credential the API
+// accepts as a bearer token: an ID token (mobile app, browser calls) and a
+// session cookie (the web app's server, calling on the signed-in user's behalf).
 type FirebaseTokenVerifier interface {
 	VerifyIDToken(ctx context.Context, idToken string) (*FirebaseToken, error)
+	VerifySessionCookie(ctx context.Context, sessionCookie string) (*FirebaseToken, error)
 }
 
 // FirebaseAdminClient extends FirebaseTokenVerifier with Firebase user-management operations.

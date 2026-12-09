@@ -724,7 +724,7 @@ const docTemplate = `{
     },
     "securityDefinitions": {
         "BearerAuth": {
-            "description": "Firebase ID token — prefix with \"Bearer \"",
+            "description": "Firebase ID token, or a Firebase session cookie from the web app's server — prefix with \"Bearer \"",
             "type": "apiKey",
             "name": "Authorization",
             "in": "header"

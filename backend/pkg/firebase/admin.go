@@ -33,7 +33,20 @@ func (a *authClientAdapter) VerifyIDToken(ctx context.Context, idToken string) (
 	if err != nil {
 		return nil, fmt.Errorf("firebase: verify id token: %w", err)
 	}
+	return toFirebaseToken(tok), nil
+}
 
+// VerifySessionCookie implements usecase.FirebaseTokenVerifier. It checks the
+// cookie's signature and expiry locally; revocation is not checked per request.
+func (a *authClientAdapter) VerifySessionCookie(ctx context.Context, sessionCookie string) (*usecase.FirebaseToken, error) {
+	tok, err := a.client.VerifySessionCookie(ctx, sessionCookie)
+	if err != nil {
+		return nil, fmt.Errorf("firebase: verify session cookie: %w", err)
+	}
+	return toFirebaseToken(tok), nil
+}
+
+func toFirebaseToken(tok *auth.Token) *usecase.FirebaseToken {
 	email, _ := tok.Claims["email"].(string)
 	name, _ := tok.Claims["name"].(string)
 	photoURL, _ := tok.Claims["picture"].(string)
@@ -44,7 +57,7 @@ func (a *authClientAdapter) VerifyIDToken(ctx context.Context, idToken string) (
 		Name:     name,
 		PhotoURL: photoURL,
 		Claims:   tok.Claims,
-	}, nil
+	}
 }
 
 // GetUserByEmail implements usecase.FirebaseAdminClient.
