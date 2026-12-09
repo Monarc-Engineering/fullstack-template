@@ -4,11 +4,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"backend/internal/transport/middleware"
 )
 
 func TestPprofIndex_LoopbackAllowed(t *testing.T) {
 	h := &Handler{}
-	handler := h.RegisterRoutes(0, 0, "", []string{"http://localhost:3000"})
+	handler := h.RegisterRoutes(0, 0, middleware.SentryOptions{}, []string{"http://localhost:3000"})
 
 	req := httptest.NewRequest(http.MethodGet, "/debug/pprof/", nil)
 	req.RemoteAddr = "127.0.0.1:12345"
@@ -22,7 +24,7 @@ func TestPprofIndex_LoopbackAllowed(t *testing.T) {
 
 func TestPprofIndex_PublicIPForbidden(t *testing.T) {
 	h := &Handler{}
-	handler := h.RegisterRoutes(0, 0, "", []string{"http://localhost:3000"})
+	handler := h.RegisterRoutes(0, 0, middleware.SentryOptions{}, []string{"http://localhost:3000"})
 
 	req := httptest.NewRequest(http.MethodGet, "/debug/pprof/", nil)
 	req.RemoteAddr = "8.8.8.8:12345"
@@ -36,7 +38,7 @@ func TestPprofIndex_PublicIPForbidden(t *testing.T) {
 
 func TestPprofIndex_XForwardedForSpoofingBlocked(t *testing.T) {
 	h := &Handler{}
-	handler := h.RegisterRoutes(0, 0, "", []string{"http://localhost:3000"})
+	handler := h.RegisterRoutes(0, 0, middleware.SentryOptions{}, []string{"http://localhost:3000"})
 
 	// Attacker connects from a public IP but spoofs X-Forwarded-For: 127.0.0.1.
 	// LocalNetworkOnly uses RemoteAddr, not ClientIP(), so spoofing must not bypass the check.
@@ -53,7 +55,7 @@ func TestPprofIndex_XForwardedForSpoofingBlocked(t *testing.T) {
 
 func TestPprofHeap_LoopbackAllowed(t *testing.T) {
 	h := &Handler{}
-	handler := h.RegisterRoutes(0, 0, "", []string{"http://localhost:3000"})
+	handler := h.RegisterRoutes(0, 0, middleware.SentryOptions{}, []string{"http://localhost:3000"})
 
 	req := httptest.NewRequest(http.MethodGet, "/debug/pprof/heap", nil)
 	req.RemoteAddr = "127.0.0.1:12345"

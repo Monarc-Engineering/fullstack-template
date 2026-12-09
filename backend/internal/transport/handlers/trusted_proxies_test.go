@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"backend/internal/transport/middleware"
 )
 
 // sendTwice makes two requests to / from remoteAddr, each claiming a different
@@ -12,7 +14,7 @@ import (
 // believed (two clients), 429 means they were ignored (one client).
 func sendTwice(t *testing.T, h *Handler, remoteAddr string) int {
 	t.Helper()
-	router := h.RegisterRoutes(1, 1, "", []string{"http://localhost:3000"})
+	router := h.RegisterRoutes(1, 1, middleware.SentryOptions{}, []string{"http://localhost:3000"})
 	var code int
 	for _, client := range []string{"198.51.100.1", "198.51.100.2"} {
 		req := httptest.NewRequest(http.MethodGet, "/", nil)

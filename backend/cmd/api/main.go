@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"time"
 
+	sentry "github.com/getsentry/sentry-go"
+
 	"backend/internal/bootstrap"
 	"backend/internal/infrastructure/queue"
 	"backend/internal/infrastructure/ws"
@@ -134,6 +136,10 @@ func main() {
 		if err := app.StreamProducer.Close(); err != nil {
 			slog.Error("stream producer close error", "error", err)
 		}
+	}
+	// Send any Sentry events still buffered (a no-op when Sentry is off).
+	if sentry.CurrentHub().Client() != nil && !sentry.Flush(2*time.Second) {
+		slog.Warn("sentry: flush timed out, some events may be lost")
 	}
 	slog.Info("graceful shutdown complete")
 }

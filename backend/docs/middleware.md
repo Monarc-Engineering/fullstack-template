@@ -1,6 +1,6 @@
 ---
 topic: middleware
-last_verified: 2026-12-09
+last_verified: 2026-12-10
 sources:
   - internal/transport/middleware/logger.go
   - internal/transport/middleware/ratelimit.go
@@ -21,15 +21,17 @@ All middleware lives in `internal/transport/middleware/` and follows the Gin `Ha
 ```go
 // 1. Request ID — must be first so every subsequent middleware can read the ID
 r.Use(middleware.RequestID())
-// 2. Sentry error reporting
-r.Use(middleware.SentryMiddleware(sentryDSN))
-// 3. Recovery + logger (debug: gin.Logger, release: middleware.Logger)
+// 2. Recovery + logger (debug: gin.Logger, release: middleware.Logger)
 r.Use(gin.Recovery(), middleware.Logger())
-// 4. Prometheus metrics collection
+// 3. Sentry — inside Recovery, so it sees panics before Recovery swallows them
+r.Use(middleware.SentryMiddleware(sentryOpts))
+// 4. PanicStatus — marks a panicking request 500 before Sentry closes its transaction
+r.Use(middleware.PanicStatus())
+// 5. Prometheus metrics collection
 r.Use(middleware.PrometheusMiddleware())
-// 5. Rate limiter (no-op when RPS <= 0)
+// 6. Rate limiter (no-op when RPS <= 0)
 r.Use(middleware.RateLimit(rps, burst))
-// 6. CORS
+// 7. CORS
 r.Use(cors.New(...))
 
 // Global routes (no auth):
@@ -55,6 +57,10 @@ api.GET("/me", h.MeHandler)
 The list comes from `TRUSTED_PROXIES` via `Handler.WithTrustedProxies` (see [environment](environment.md)). Unset (`nil`) uses `middleware.PrivateNetworks` — loopback, RFC 1918 and IPv6 unique-local — which covers platform load balancers that connect from private addresses. An empty list (`TRUSTED_PROXIES=none`) trusts nobody.
 
 Without this call Gin trusts every peer, which would let any client pick its own rate-limit bucket by sending `X-Forwarded-For`.
+
+## Sentry and PanicStatus
+
+See [observability](observability.md#registration-order--why-it-matters): `gin.Recovery` must be registered before (outside) `SentryMiddleware`, and `PanicStatus` right after it.
 
 ## RequestID
 

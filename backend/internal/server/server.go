@@ -17,6 +17,7 @@ import (
 	"backend/internal/infrastructure/email"
 	"backend/internal/infrastructure/ws"
 	"backend/internal/transport/handlers"
+	"backend/internal/transport/middleware"
 	"backend/internal/usecase"
 )
 
@@ -74,9 +75,16 @@ func NewServer(app *bootstrap.App, hub *ws.Hub) (*http.Server, error) {
 		}
 	}
 
+	// Release is left to the SDK, which reads SENTRY_RELEASE.
+	sentryOpts := middleware.SentryOptions{
+		DSN:              app.Config.SentryDSN,
+		Environment:      app.Config.Env,
+		TracesSampleRate: middleware.TracesSampleRate(app.Config.Env),
+	}
+
 	return &http.Server{
 		Addr:         fmt.Sprintf(":%d", app.Config.Port),
-		Handler:      h.RegisterRoutes(app.Config.RateLimitRPS, app.Config.RateLimitBurst, app.Config.SentryDSN, app.Config.CORSAllowedOrigins),
+		Handler:      h.RegisterRoutes(app.Config.RateLimitRPS, app.Config.RateLimitBurst, sentryOpts, app.Config.CORSAllowedOrigins),
 		IdleTimeout:  time.Minute,
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 30 * time.Second,
