@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -21,6 +23,23 @@ type mockUserRepo struct {
 	deleted   string
 	upsertErr error
 	deleteErr error
+	// CreateIfMissing
+	existing  *domain.User // returned untouched when set
+	created   *domain.User
+	createErr error
+}
+
+func (m *mockUserRepo) CreateIfMissing(_ context.Context, u *domain.User) (*domain.User, bool, error) {
+	if m.createErr != nil {
+		return nil, false, m.createErr
+	}
+	if m.existing != nil {
+		return m.existing, false, nil
+	}
+	out := *u
+	out.ID = 7
+	m.created = &out
+	return &out, true, nil
 }
 
 func (m *mockUserRepo) Upsert(_ context.Context, u *domain.User) (*domain.User, error) {
@@ -49,6 +68,7 @@ func newMeRouter(h *Handler) *gin.Engine {
 		c.Next()
 	}
 	r.PATCH("/api/v1/me", injectClaims, h.UpdateMeHandler)
+	r.POST("/api/v1/me", injectClaims, h.CreateMeHandler)
 	r.DELETE("/api/v1/me", injectClaims, h.DeleteMeHandler)
 	return r
 }
@@ -173,5 +193,85 @@ func TestDeleteMeHandler_NoClaims(t *testing.T) {
 
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401, got %d", w.Code)
+	}
+}
+
+func postMe(r *gin.Engine, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/me", strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	return w
+}
+
+func TestCreateMeHandler_CreatesTheUserOnSignUp(t *testing.T) {
+	repo := &mockUserRepo{}
+	analytics := &recordingAnalytics{}
+	r := newMeRouter((&Handler{userRepo: repo}).WithAnalytics(analytics))
+
+	w := postMe(r, "")
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201: %s", w.Code, w.Body.String())
+	}
+	if repo.created == nil || repo.created.FirebaseUID != "uid-test" || repo.created.Email != "test@example.com" || repo.created.PhotoURL != "https://example.com/photo.png" {
+		t.Errorf("created = %+v, want the verified claims", repo.created)
+	}
+	if len(analytics.events) != 1 || analytics.events[0].event != "signed_up" || analytics.events[0].distinctID != "uid-test" {
+		t.Errorf("analytics = %+v, want one signed_up for uid-test", analytics.events)
+	}
+}
+
+func TestCreateMeHandler_UsesTheNameFromTheBodyWhenTheTokenHasNone(t *testing.T) {
+	// Android registration: the cached token predates the display name.
+	repo := &mockUserRepo{}
+	r := newMeRouter(&Handler{userRepo: repo})
+
+	if w := postMe(r, `{"name":"Ada Lovelace"}`); w.Code != http.StatusCreated {
+		t.Fatalf("status = %d", w.Code)
+	}
+	if repo.created.Name != "Ada Lovelace" {
+		t.Errorf("Name = %q", repo.created.Name)
+	}
+}
+
+func TestCreateMeHandler_LeavesAnExistingUserAlone(t *testing.T) {
+	existing := &domain.User{ID: 3, FirebaseUID: "uid-test", Name: "Chosen name"}
+	analytics := &recordingAnalytics{}
+	r := newMeRouter((&Handler{userRepo: &mockUserRepo{existing: existing}}).WithAnalytics(analytics))
+
+	w := postMe(r, `{"name":"Other"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), `"Chosen name"`) {
+		t.Errorf("body = %s, want the stored user", w.Body.String())
+	}
+	if len(analytics.events) != 0 {
+		t.Errorf("analytics = %+v, want nothing for a returning user", analytics.events)
+	}
+}
+
+func TestCreateMeHandler_RejectsMalformedJSON(t *testing.T) {
+	r := newMeRouter(&Handler{userRepo: &mockUserRepo{}})
+	if w := postMe(r, `{"name":`); w.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestCreateMeHandler_RepositoryError(t *testing.T) {
+	r := newMeRouter(&Handler{userRepo: &mockUserRepo{createErr: errors.New("db down")}})
+	if w := postMe(r, ""); w.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", w.Code)
+	}
+}
+
+func TestCreateMeHandler_NoClaims(t *testing.T) {
+	r := gin.New()
+	h := &Handler{userRepo: &mockUserRepo{}}
+	r.POST("/api/v1/me", h.CreateMeHandler)
+	if w := postMe(r, ""); w.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401", w.Code)
 	}
 }

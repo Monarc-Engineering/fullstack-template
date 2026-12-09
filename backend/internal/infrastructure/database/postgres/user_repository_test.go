@@ -120,3 +120,64 @@ func TestUserRepository_DeleteByFirebaseUID(t *testing.T) {
 		t.Errorf("expected 0 rows after delete, got %d", count)
 	}
 }
+
+func TestUserRepository_CreateIfMissing_CreatesOnSignUp(t *testing.T) {
+	setupUsersTable(t)
+	u, created, err := NewUserRepository(testDB).CreateIfMissing(context.Background(),
+		&domain.User{FirebaseUID: "new-1", Name: "Ada", Email: "ada@example.com", PhotoURL: "https://img/a.png"})
+	if err != nil {
+		t.Fatalf("CreateIfMissing: %v", err)
+	}
+	if !created {
+		t.Error("created = false for a new user, want true")
+	}
+	if u.ID == 0 || u.Name != "Ada" || u.Email != "ada@example.com" || u.PhotoURL != "https://img/a.png" {
+		t.Errorf("user = %+v", u)
+	}
+}
+
+func TestUserRepository_CreateIfMissing_LeavesAnExistingUserAlone(t *testing.T) {
+	setupUsersTable(t)
+	repo := NewUserRepository(testDB)
+	ctx := context.Background()
+
+	first, _, err := repo.CreateIfMissing(ctx, &domain.User{FirebaseUID: "new-2", Name: "Countess Lovelace", Email: "ada@example.com", PhotoURL: "https://img/a.png"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Signing in again, e.g. "Continue with Google" with a different display name.
+	again, created, err := repo.CreateIfMissing(ctx, &domain.User{FirebaseUID: "new-2", Name: "Ada L.", Email: "other@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created {
+		t.Error("created = true for an existing user")
+	}
+	if again.ID != first.ID || again.Name != "Countess Lovelace" || again.Email != "ada@example.com" || again.PhotoURL != "https://img/a.png" {
+		t.Errorf("existing user changed: got %+v, want %+v", again, first)
+	}
+	if !again.UpdatedAt.Equal(first.UpdatedAt) {
+		t.Error("updated_at moved: the existing row must not be written")
+	}
+
+	var n int
+	if err := testDB.QueryRow(`SELECT count(*) FROM users WHERE firebase_uid = 'new-2'`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("rows = %d (err %v), want exactly 1", n, err)
+	}
+}
+
+func TestUserRepository_CreateIfMissing_ExistingRowWithNullColumns(t *testing.T) {
+	// email and photo_url are nullable in the real schema (rows from before
+	// they existed); returning such a row must not fail.
+	setupUsersTable(t)
+	if _, err := testDB.Exec(`INSERT INTO users (firebase_uid, name, email, photo_url) VALUES ('new-3', 'Alan', NULL, NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	u, created, err := NewUserRepository(testDB).CreateIfMissing(context.Background(), &domain.User{FirebaseUID: "new-3", Email: "alan@example.com"})
+	if err != nil {
+		t.Fatalf("CreateIfMissing: %v", err)
+	}
+	if created || u.Name != "Alan" || u.Email != "" || u.PhotoURL != "" {
+		t.Errorf("got %+v created=%v", u, created)
+	}
+}

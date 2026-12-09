@@ -226,6 +226,7 @@ Allowed methods: GET, POST, PUT, DELETE, OPTIONS, PATCH.
 | GET | `/admin/queues` | none (debug mode only) | Asynqmon job-monitoring UI | `routes.go` |
 | GET | `/dev/emails`, `/dev/emails/*path` | none (debug mode only, `WithEmailPreview`) | Email template preview (`docs/email.md`) | `routes.go` |
 | GET | `/api/v1/me` | FirebaseAuth header | `MeHandler` — returns verified `FirebaseToken` claims | `auth_handler.go` |
+| POST | `/api/v1/me` | FirebaseAuth header | `CreateMeHandler` — creates the user's record from the token if missing (201), else returns it untouched (200). Called on sign-up and every sign-in | `me_handler.go` |
 | PATCH | `/api/v1/me` | FirebaseAuth header | `UpdateMeHandler` — upserts user profile; returns `domain.User` | `me_handler.go` |
 | DELETE | `/api/v1/me` | FirebaseAuth header | `DeleteMeHandler` — deletes user profile record; 204 on success | `me_handler.go` |
 | POST | `/api/v1/fcm/register` | FirebaseAuth header | `RegisterFCMToken` — stores device FCM token | `fcm_handler.go` |
@@ -235,7 +236,11 @@ Allowed methods: GET, POST, PUT, DELETE, OPTIONS, PATCH.
 
 FCM routes are only registered when `h.fcmTokenRepo != nil` (i.e., `FIREBASE_PROJECT_ID` is set).
 Storage routes are only registered when `h.storageService != nil` (i.e., `R2_ACCOUNT_ID` is set).
-`PATCH /api/v1/me` and `DELETE /api/v1/me` are registered when `h.userRepo != nil` (always wired).
+`POST`, `PATCH` and `DELETE /api/v1/me` are registered when `h.userRepo != nil` (always wired).
+
+### Creating the user's record (`POST /api/v1/me`)
+
+The web app (`startSession`) and the Android app (`AuthViewModel`) call it after every successful sign-up or sign-in — "Continue with Google" can't tell the two apart. `UserRepository.CreateIfMissing` runs one `INSERT … ON CONFLICT DO NOTHING`: a new user gets a row from the verified token (UID, email, photo, name), and an existing row is returned **untouched** — a name the user changed is never overwritten. The optional body `{"name": "…"}` is used only when the token carries no name (Android registration). On creation the handler captures `signed_up` in analytics with the sign-in provider.
 `/debug/pprof/*` routes are always registered (in both debug and release modes) but are unconditionally gated by `LocalNetworkOnly()` — they are never reachable from external clients. They are intentionally excluded from Swagger annotations because `gin.WrapF` handlers carry no swaggo metadata.
 
 ## Graceful shutdown

@@ -41,7 +41,12 @@ h.events().Capture(claims.UID, "project_created", map[string]any{"template": "bl
 h.events().Capture("", "account_deleted", nil)
 ```
 
-Use an empty `distinctID` whenever tying the event to a person would be wrong — the template's one built-in event, `account_deleted` from `DELETE /api/v1/me`, is anonymous because the account no longer exists. Never put names, email addresses or other personal data in `props`. `Capture` never fails the request: an enqueue error is logged as a warning.
+Use an empty `distinctID` whenever tying the event to a person would be wrong. The template's built-in events:
+
+| Event | From | Distinct ID |
+|---|---|---|
+| `signed_up` | `POST /api/v1/me`, when it creates the record; `provider` is Firebase's sign-in provider | the user's Firebase UID |
+| `account_deleted` | `DELETE /api/v1/me` | anonymous — the account no longer exists | Never put names, email addresses or other personal data in `props`. `Capture` never fails the request: an enqueue error is logged as a warning.
 
 ## Testing
 
