@@ -2,6 +2,7 @@ Run a full quality gate across backend, web, and mobile. Report pass/fail for ea
 
 ## Backend
 ```bash
+cd backend && test -z "$(gofmt -l .)"   # fails if any Go file needs gofmt -w (CI runs the same check)
 cd backend && go vet ./...
 cd backend && make test
 ```
@@ -26,6 +27,7 @@ End with a summary table:
 
 | Check | Status |
 |---|---|
+| gofmt | ✓ / ✗ |
 | go vet | ✓ / ✗ |
 | backend tests | ✓ / ✗ |
 | pnpm lint | ✓ / ✗ |

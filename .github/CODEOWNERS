@@ -1,0 +1,17 @@
+# Code owners are asked to review pull requests that touch their paths.
+# https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+#
+# This file ships with every line commented out: a project made from the
+# template copies it, and live entries would request reviews from the
+# template's maintainers instead of yours. Uncomment and fill in your own
+# users or teams (the last matching pattern wins):
+#
+# *                @your-org/maintainers
+# /backend/        @your-org/backend
+# /web/            @your-org/web
+# /mobile/         @your-org/mobile
+# /.github/        @your-org/maintainers
+# /deploy/         @your-org/maintainers
+#
+# To make owners' approval required, turn on "Require review from Code
+# Owners" in the branch protection rule for main.
