@@ -9,9 +9,12 @@ import (
 	_ "github.com/joho/godotenv/autoload"
 	"github.com/pressly/goose/v3"
 
+	"backend/internal/infrastructure/database/migrations"
 	"backend/internal/infrastructure/database/postgres"
 )
 
+// migrationsDir is where `create` writes new files, relative to backend/.
+// Every other command reads the copies embedded in this binary.
 const migrationsDir = "internal/infrastructure/database/migrations"
 
 func main() {
@@ -45,7 +48,8 @@ func main() {
 	}
 	defer db.Close()
 
-	if err := goose.RunContext(context.Background(), command, db, migrationsDir, args...); err != nil {
+	goose.SetBaseFS(migrations.FS)
+	if err := goose.RunContext(context.Background(), command, db, ".", args...); err != nil {
 		log.Fatalf("migrate %s: %v", command, err)
 	}
 }

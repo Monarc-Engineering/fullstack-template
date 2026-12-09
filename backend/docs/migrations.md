@@ -3,6 +3,7 @@ topic: migrations
 last_verified: 2026-12-09
 sources:
   - cmd/migrate/main.go
+  - internal/infrastructure/database/migrations/embed.go
   - internal/infrastructure/database/migrations/
   - Makefile
 ---
@@ -12,6 +13,8 @@ sources:
 ## Tool
 goose v3 (`github.com/pressly/goose/v3`).
 Entry point: `cmd/migrate/main.go` — a thin wrapper that reuses `postgres.NewPostgresDB` and reads the same database settings as the server through `postgres.ConfigFromEnv`: `DATABASE_URL` when set, otherwise the `BLUEPRINT_DB_*` vars. No separate goose binary installation needed.
+
+The SQL files are compiled into the binary (`migrations.FS`, `//go:embed *.sql` in `internal/infrastructure/database/migrations/embed.go`), so a built `migrate` runs from any directory — this is how the production image runs migrations without the source tree. `create` is the exception: it writes a new file to `internal/infrastructure/database/migrations/` and must be run from `backend/` (as `make migrate-create` does). `go run` rebuilds the binary each time, so new files are picked up locally without extra steps. `embed_test.go` fails if a `.sql` file on disk is missing from the embedded set.
 
 ## File location
 `backend/internal/infrastructure/database/migrations/` — SQL files only. Naming: `YYYYMMDDHHMMSS_<slug>.sql`, created automatically by `make migrate-create`.
