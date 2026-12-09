@@ -120,3 +120,15 @@ func TestConnString_DatabaseURL(t *testing.T) {
 		})
 	}
 }
+
+func TestNewPostgresDB_KeepsABurstOfConnectionsWarm(t *testing.T) {
+	// sql.Open does not connect, so this needs no database.
+	db, err := NewPostgresDB(DBConfig{Host: "localhost", Port: "5432", Database: "x", Username: "u", Password: "p", Schema: "public", SSLMode: "disable"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if got := db.Stats().MaxOpenConnections; got != MaxOpenConns {
+		t.Errorf("MaxOpenConnections = %d, want %d", got, MaxOpenConns)
+	}
+}

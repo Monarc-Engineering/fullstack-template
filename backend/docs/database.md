@@ -1,6 +1,6 @@
 ---
 topic: database
-last_verified: 2026-06-23
+last_verified: 2026-12-10
 sources:
   - internal/domain/health.go
   - internal/domain/user.go
@@ -175,6 +175,17 @@ func (r *UserRepository) GetUser(ctx context.Context, id int64) (*domain.User, e
 On ping failure: sets `stats["status"] = "down"` and returns a non-nil error.
 On success: sets `stats["status"] = "up"` plus connection pool stats.
 The HTTP handler returns 503 when this method returns an error (see routing.md).
+
+## Connection pool settings
+
+`NewPostgresDB` sizes the pool (`internal/infrastructure/database/postgres/db.go`):
+
+| Setting | Value | Why |
+|---|---|---|
+| `MaxOpenConns` | 20 | Caps connections per API instance — keep `instances × 20` under the database's connection limit (or put PgBouncer/Neon's pooler in front) |
+| `MaxIdleConns` | 20 | `database/sql` keeps only 2 idle by default, so a page's burst of requests opened fresh (TLS) connections every time |
+| `ConnMaxIdleTime` | 5 min | Idle connections are closed after a quiet spell |
+| `ConnMaxLifetime` | 30 min | Bounds a connection's age, so a failover or credential rotation is picked up |
 
 ## Connection pool stats
 `Health()` exposes: `open_connections`, `in_use`, `idle`, `wait_count`, `wait_duration`, `max_idle_closed`, `max_lifetime_closed`.
