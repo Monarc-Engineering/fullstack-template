@@ -49,4 +49,10 @@ describe('backendFetch', () => {
     vi.stubEnv('BACKEND_URL', '')
     await expect(backendFetch('/api/v1/me')).rejects.toThrow('BACKEND_URL')
   })
+
+  it("keeps an Authorization header the caller sets, e.g. a fresh ID token at sign-in", async () => {
+    session.getSessionToken.mockResolvedValue('session-cookie')
+    await backendFetch('/api/v1/me', { method: 'POST', headers: { Authorization: 'Bearer fresh-id-token' } })
+    expect(new Headers(fetchMock.mock.calls[0][1].headers).get('Authorization')).toBe('Bearer fresh-id-token')
+  })
 })

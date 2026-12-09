@@ -14,6 +14,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.company.template.BuildConfig
+import com.company.template.data.network.UserApi
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +49,10 @@ data class RegisterFormState(
 
 class AuthViewModel(
     private val repo: AuthRepository,
+    // Creates the user's backend record if missing (POST /api/v1/me) after a
+    // successful sign-in or registration. Best-effort: a failure doesn't undo
+    // the sign-in; the next sign-in creates the record.
+    private val ensureUser: suspend (name: String?) -> Result<Unit> = { name -> UserApi.createMe(name) },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
@@ -98,8 +103,10 @@ class AuthViewModel(
             _uiState.value = AuthUiState.Loading
             repo
                 .signInWithEmail(email, password)
-                .onSuccess { _uiState.value = AuthUiState.Success }
-                .onFailure { _uiState.value = AuthUiState.Error(it.message ?: "Sign in failed") }
+                .onSuccess {
+                    ensureUser(null)
+                    _uiState.value = AuthUiState.Success
+                }.onFailure { _uiState.value = AuthUiState.Error(it.message ?: "Sign in failed") }
         }
     }
 
@@ -113,8 +120,10 @@ class AuthViewModel(
             _uiState.value = AuthUiState.Loading
             repo
                 .registerWithEmail(name, email, password)
-                .onSuccess { _uiState.value = AuthUiState.Success }
-                .onFailure { _uiState.value = AuthUiState.Error(it.message ?: "Registration failed") }
+                .onSuccess {
+                    ensureUser(name)
+                    _uiState.value = AuthUiState.Success
+                }.onFailure { _uiState.value = AuthUiState.Error(it.message ?: "Registration failed") }
         }
     }
 
@@ -125,8 +134,10 @@ class AuthViewModel(
                 .onSuccess { token ->
                     repo
                         .signInWithGoogle(token)
-                        .onSuccess { _uiState.value = AuthUiState.Success }
-                        .onFailure { _uiState.value = AuthUiState.Error(it.message ?: "Sign in failed") }
+                        .onSuccess {
+                            ensureUser(null)
+                            _uiState.value = AuthUiState.Success
+                        }.onFailure { _uiState.value = AuthUiState.Error(it.message ?: "Sign in failed") }
                 }.onFailure { _uiState.value = AuthUiState.Error(it.message ?: "Google sign in failed") }
         }
     }

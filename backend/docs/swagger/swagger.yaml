@@ -66,6 +66,11 @@ definitions:
       uid:
         type: string
     type: object
+  handlers.createMeRequest:
+    properties:
+      name:
+        type: string
+    type: object
   handlers.livezResponse:
     properties:
       status:
@@ -364,6 +369,52 @@ paths:
       security:
       - BearerAuth: []
       summary: Update current user profile
+      tags:
+      - users
+    post:
+      consumes:
+      - application/json
+      description: Called on sign-up and on every sign-in ("Continue with Google"
+        can't tell them apart). Creates the user's record from the verified token
+        when absent; an existing record is returned untouched. The body is optional.
+      parameters:
+      - description: Name to use if the token has none
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/handlers.createMeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Already existed — unchanged
+          schema:
+            $ref: '#/definitions/handlers.UserAlias'
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/handlers.UserAlias'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create the current user's record if missing
       tags:
       - users
   /api/v1/storage/{key}:

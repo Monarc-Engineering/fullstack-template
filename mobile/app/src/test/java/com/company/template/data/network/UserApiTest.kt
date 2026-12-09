@@ -66,4 +66,50 @@ class UserApiTest {
             assertTrue(result.isFailure)
             assertEquals("no token", result.exceptionOrNull()?.message)
         }
+
+    @Test
+    fun `createMe posts to the me endpoint and succeeds when the record is created`() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(201).setBody("""{"data":{}}"""))
+
+            val result = UserApi.createMe(baseUrl = server.url("/").toString().trimEnd('/'), client = testClient)
+
+            assertTrue(result.isSuccess)
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            assertEquals("/api/v1/me", request.path)
+            assertEquals("{}", request.body.readUtf8())
+        }
+
+    @Test
+    fun `createMe sends the registration name`() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(201).setBody("""{"data":{}}"""))
+
+            UserApi.createMe(name = "Ada Lovelace", baseUrl = server.url("/").toString().trimEnd('/'), client = testClient)
+
+            assertEquals("""{"name":"Ada Lovelace"}""", server.takeRequest().body.readUtf8())
+        }
+
+    @Test
+    fun `createMe succeeds when the record already exists`() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":{}}"""))
+
+            val result = UserApi.createMe(baseUrl = server.url("/").toString().trimEnd('/'), client = testClient)
+
+            assertTrue(result.isSuccess)
+        }
+
+    @Test
+    fun `createMe fails on an error response`() =
+        runTest {
+            server.enqueue(
+                MockResponse().setResponseCode(500).setBody("""{"error":{"code":"internal_error","message":"failed to create user"}}"""),
+            )
+
+            val result = UserApi.createMe(baseUrl = server.url("/").toString().trimEnd('/'), client = testClient)
+
+            assertTrue(result.isFailure)
+        }
 }

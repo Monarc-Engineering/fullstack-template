@@ -110,6 +110,7 @@ func (h *Handler) RegisterRoutes(rps float64, burst int, sentryOpts middleware.S
 	}
 	api.GET("/me", h.MeHandler)
 	if h.userRepo != nil {
+		api.POST("/me", h.CreateMeHandler)
 		api.PATCH("/me", h.UpdateMeHandler)
 		api.DELETE("/me", h.DeleteMeHandler)
 	}
