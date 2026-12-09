@@ -60,7 +60,8 @@ func NewServer(app *bootstrap.App, hub *ws.Hub) (*http.Server, error) {
 	}
 
 	h := handlers.NewHandler(healthUC, app.Firebase, hub, app.Enqueuer, queueUI, app.FCMSender, fcmTokenRepo, app.EmailSender, app.StorageService, app.GeoLocator, app.StreamProducer, userRepo).
-		WithEmailPreview(email.NewPreview("/dev/emails"))
+		WithEmailPreview(email.NewPreview("/dev/emails")).
+		WithTrustedProxies(app.Config.TrustedProxies)
 
 	// Register DB pool metrics collector.
 	// AlreadyRegisteredError is silenced — only the first registration wins

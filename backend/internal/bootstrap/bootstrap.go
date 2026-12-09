@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math"
 	"math/rand/v2"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -74,6 +75,9 @@ type Config struct {
 	R2PublicURL                string
 	IPAPIKey                   string
 	CORSAllowedOrigins         []string
+	// TrustedProxies may report the client IP in forwarding headers. nil uses
+	// the private-network default; empty ("none") trusts no proxy.
+	TrustedProxies []string
 }
 
 // ConfigError is returned when required configuration is absent or invalid.
@@ -230,6 +234,20 @@ func loadConfig() Config {
 		}
 	}
 
+	var trustedProxies []string
+	switch raw := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")); raw {
+	case "":
+		// nil: the private-network default
+	case "none":
+		trustedProxies = []string{}
+	default:
+		for _, p := range strings.Split(raw, ",") {
+			if p = strings.TrimSpace(p); p != "" {
+				trustedProxies = append(trustedProxies, p)
+			}
+		}
+	}
+
 	return Config{
 		Port:                       port,
 		Env:                        os.Getenv("ENV"),
@@ -250,6 +268,7 @@ func loadConfig() Config {
 		R2PublicURL:                os.Getenv("R2_PUBLIC_URL"),
 		IPAPIKey:                   os.Getenv("IPAPI_KEY"),
 		CORSAllowedOrigins:         corsOrigins,
+		TrustedProxies:             trustedProxies,
 		DB:                         postgres.ConfigFromEnv(os.Getenv),
 	}
 }
@@ -276,6 +295,14 @@ func validateConfig(cfg Config, log *slog.Logger) error {
 		requireNonEmpty("BLUEPRINT_DB_DATABASE", cfg.DB.Database)
 		requireNonEmpty("BLUEPRINT_DB_USERNAME", cfg.DB.Username)
 		requireNonEmpty("BLUEPRINT_DB_PASSWORD", cfg.DB.Password)
+	}
+
+	for _, p := range cfg.TrustedProxies {
+		if net.ParseIP(p) == nil {
+			if _, _, err := net.ParseCIDR(p); err != nil {
+				issues = append(issues, fmt.Sprintf("TRUSTED_PROXIES entry %q is not an IP address or CIDR range", p))
+			}
+		}
 	}
 
 	// Mailjet: if any credential is provided, the full set is required.

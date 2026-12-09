@@ -1,6 +1,6 @@
 ---
 topic: middleware
-last_verified: 2026-06-25
+last_verified: 2026-12-09
 sources:
   - internal/transport/middleware/logger.go
   - internal/transport/middleware/ratelimit.go
@@ -45,6 +45,17 @@ if h.verifier != nil {
 api.GET("/me", h.MeHandler)
 ```
 
+## Client IP and trusted proxies
+
+`RegisterRoutes` calls `r.SetTrustedProxies(...)` before any middleware runs, so every `c.ClientIP()` call (rate limiter, logger) sees the same answer:
+
+- Forwarding headers (`X-Forwarded-For`, then `X-Real-IP`) are believed only when the TCP peer is a trusted proxy. Gin walks `X-Forwarded-For` from the right, skipping trusted hops, so a client cannot prepend a fake address.
+- Otherwise the TCP peer address is the client.
+
+The list comes from `TRUSTED_PROXIES` via `Handler.WithTrustedProxies` (see [environment](environment.md)). Unset (`nil`) uses `middleware.PrivateNetworks` — loopback, RFC 1918 and IPv6 unique-local — which covers platform load balancers that connect from private addresses. An empty list (`TRUSTED_PROXIES=none`) trusts nobody.
+
+Without this call Gin trusts every peer, which would let any client pick its own rate-limit bucket by sending `X-Forwarded-For`.
+
 ## RequestID
 
 `RequestID() gin.HandlerFunc` assigns a unique identifier to every request. It is registered as the first middleware in `RegisterRoutes` so all subsequent middleware (including logger and Sentry) have access to the ID.
@@ -82,6 +93,7 @@ In debug mode (`ENV` not set to `staging`/`production`) Gin's built-in colorful 
 - **Disabled** when `rps <= 0` (no-op middleware returned).
 - **429 Too Many Requests** returned when the bucket is empty; body: `{"error": "rate limit exceeded"}`.
 - Configured via env vars `RATE_LIMIT_RPS` and `RATE_LIMIT_BURST` (see [environment](environment.md)).
+- Keys on `c.ClientIP()`, so behind a proxy it depends on `TRUSTED_PROXIES` (see [Client IP and trusted proxies](#client-ip-and-trusted-proxies)).
 
 ## FirebaseAuth
 

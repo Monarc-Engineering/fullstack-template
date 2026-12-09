@@ -62,6 +62,7 @@ Production accounts required:
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Service account key (single-line JSON) |
 | `REDIS_URL` | No | Redis connection URL — omit to disable cache/queues |
 | `CORS_ALLOWED_ORIGINS` | Yes | Comma-separated list, e.g. `https://app.example.com` |
+| `TRUSTED_PROXIES` | No | IPs/CIDRs allowed to report the client IP. Default (private networks) suits most platforms; behind Cloudflare or another public CDN, list its ranges; `none` trusts no proxy |
 | `SENTRY_DSN` | No | Sentry DSN — omit to disable |
 | `RATE_LIMIT_RPS` | No | Requests/sec per IP (default: disabled) |
 | `MAILJET_API_KEY` | No | Mailjet API key — omit to disable email |

@@ -23,6 +23,9 @@ type Handler struct {
 	userRepo       usecase.UserRepository     // nil when not wired
 	// emailPreview serves /dev/emails, debug mode only; nil disables it.
 	emailPreview http.Handler
+	// trustedProxies may report the client IP in X-Forwarded-For / X-Real-IP.
+	// nil means middleware.PrivateNetworks; an empty slice trusts none.
+	trustedProxies []string
 }
 
 // NewHandler constructs a Handler with all required use cases.
@@ -60,5 +63,13 @@ func NewHandler(
 // mode only.
 func (h *Handler) WithEmailPreview(preview http.Handler) *Handler {
 	h.emailPreview = preview
+	return h
+}
+
+// WithTrustedProxies sets which peers (IPs or CIDRs) may report the client IP
+// through forwarding headers. nil keeps the private-network default; an empty
+// slice trusts no proxy, so the TCP peer address is always the client.
+func (h *Handler) WithTrustedProxies(proxies []string) *Handler {
+	h.trustedProxies = proxies
 	return h
 }

@@ -51,6 +51,7 @@ This runs on package init before any env var is read — no explicit `godotenv.L
 | `R2_BUCKET` | `bootstrap.go` | — | R2 bucket name. Required when `R2_ACCOUNT_ID` is set; startup fails if omitted. |
 | `R2_PUBLIC_URL` | `bootstrap.go` | — | Public base URL for the R2 bucket (custom domain or `r2.dev` subdomain). Required when `R2_ACCOUNT_ID` is set; startup fails if omitted. |
 | `IPAPI_KEY` | `bootstrap.go` | — | ipapi.co API key (optional). Free tier works without a key; supplying one enables higher rate limits. |
+| `TRUSTED_PROXIES` | `bootstrap.go` → `handlers.WithTrustedProxies` | loopback + private ranges (`middleware.PrivateNetworks`) | Comma-separated IPs or CIDRs whose `X-Forwarded-For` / `X-Real-IP` headers are believed when working out the client IP (rate limiting, request logs, geolocation). `none` trusts no proxy. The default suits platforms whose load balancer connects from a private address (Railway, Render, Fly, Kubernetes, a local nginx). Behind a CDN with public addresses, such as Cloudflare, list its published ranges. Each entry is validated at startup. |
 | `CORS_ALLOWED_ORIGINS` | `bootstrap.go` | `http://localhost:3000` | Comma-separated list of origins allowed by the CORS middleware. Parsed at startup — each entry is whitespace-trimmed. E.g. `https://app.example.com,https://staging.example.com`. |
 
 Variables marked **required** are validated by `bootstrap.validateConfig` at startup — the process exits before attempting a DB connection if any are missing.

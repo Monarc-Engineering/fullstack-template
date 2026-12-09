@@ -221,6 +221,38 @@ func TestValidateConfig_DatabaseURLInvalid(t *testing.T) {
 	}
 }
 
+func TestLoadConfig_TrustedProxies(t *testing.T) {
+	tests := []struct {
+		raw  string
+		want []string // nil = use the private-network default
+	}{
+		{raw: "", want: nil},
+		{raw: "none", want: []string{}},
+		{raw: " 10.0.0.0/8 , 203.0.113.7,, ", want: []string{"10.0.0.0/8", "203.0.113.7"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.raw, func(t *testing.T) {
+			t.Setenv("TRUSTED_PROXIES", tc.raw)
+			got := loadConfig().TrustedProxies
+			if (got == nil) != (tc.want == nil) || strings.Join(got, "|") != strings.Join(tc.want, "|") {
+				t.Errorf("TrustedProxies = %#v, want %#v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestValidateConfig_TrustedProxiesInvalid(t *testing.T) {
+	cfg := Config{Port: 8080, DB: dbConfigFull(), TrustedProxies: []string{"10.0.0.0/8", "proxy.internal"}}
+	err := validateConfig(cfg, discardLogger())
+	var cfgErr *ConfigError
+	if !errors.As(err, &cfgErr) {
+		t.Fatalf("expected *ConfigError, got %v", err)
+	}
+	if len(cfgErr.Issues) != 1 || !contains(cfgErr.Issues[0], "TRUSTED_PROXIES") || !contains(cfgErr.Issues[0], "proxy.internal") {
+		t.Errorf("expected one TRUSTED_PROXIES issue naming the bad entry, got %v", cfgErr.Issues)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // jitteredBackoff
 // ---------------------------------------------------------------------------
