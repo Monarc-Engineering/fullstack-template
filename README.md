@@ -115,6 +115,7 @@ fullstack-template/
 ├── docs/
 │   └── adr/                     # Architecture Decision Records
 ├── .github/
+│   ├── CODEOWNERS                     # Review owners per path — commented out; fill in your own
 │   └── workflows/
 │       ├── backend-ci.yml / web-ci.yml / mobile-ci.yml  # Per-layer CI on PRs
 │       ├── backend-image.yml          # Builds and smoke-tests the backend image on PRs; publishes it to GHCR from `staging`/`production`
