@@ -9,3 +9,12 @@ allowBuilds:
 # Drop this once firebase ships a fixed version.
 overrides:
   "@firebase/firestore>@grpc/grpc-js": ^1.13.7
+  # Security floors (Dependabot): raise a transitive package whose parents
+  # still resolve a vulnerable release. Each entry matches only the vulnerable
+  # range, so it is a no-op once the parents catch up; drop it when
+  # `pnpm why <pkg>` shows only patched versions without it.
+  #
+  # glob: every release up to 14.0.5 is affected and there are no 10.x/13.x
+  # backports. rimraf@5 (firebase-admin → gaxios) and @sentry/bundler-plugins
+  # call glob()/globSync(), which v14 keeps.
+  "glob@>=9.0.0 <14.0.6": ^14.0.6
