@@ -9,6 +9,7 @@ sources:
   - proxy.ts
   - lib/safe-redirect.ts
   - lib/admin.ts
+  - lib/ensure-user.ts
   - app/(auth)/login/page.tsx
   - app/(auth)/register/page.tsx
   - server/trpc.ts
@@ -43,7 +44,9 @@ Firebase Auth end to end, with **Firebase session cookies** for the server. No N
 1. The browser signs in with the Firebase client SDK (`signInWithEmailAndPassword`, `createUserWithEmailAndPassword`, or `signInWithPopup` with Google).
 2. `completeSignIn(user)` (`features/auth/complete-sign-in.ts`) gets the user's ID token and calls the `startSession(idToken)` Server Action.
 3. `createSession` (`lib/session.ts`) verifies the ID token with firebase-admin, **refuses it unless the sign-in happened in the last 5 minutes** (Firebase's guidance — a token stolen later can't become a long session), mints a session cookie with `createSessionCookie`, and sets it.
-4. If the server refuses, `completeSignIn` signs out of Firebase too, so the browser and the server never disagree. Otherwise the form navigates to its `redirectTo` and calls `router.refresh()`.
+4. If the server refuses, `completeSignIn` signs out of Firebase too, so the browser and the server never disagree.
+5. With the session set, `startSession` calls `ensureUser(idToken)` (`lib/ensure-user.ts`): `POST /api/v1/me` creates the user's record in the API **if it doesn't exist**, and leaves an existing one untouched. It runs on sign-up and on every sign-in, since "Continue with Google" can't tell the two apart. A failure goes to Sentry and doesn't block sign-in; the next sign-in creates the record.
+6. The form navigates to its `redirectTo` and calls `router.refresh()`.
 
 ## Returning to where the visitor was headed
 
