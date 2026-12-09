@@ -15,14 +15,13 @@ export default async function DashboardPage() {
     displayName: session.name ?? session.email ?? 'User',
   }
 
+  // The API is called as the signed-in user (lib/api.ts forwards the session cookie).
   let profile: UserProfile = fallbackProfile
-  if (fallbackProfile.uid) {
-    try {
-      profile = await fetchUserProfile(fallbackProfile.uid)
-    } catch {
-      // Backend unreachable or returned a non-2xx status — show session data instead.
-      profile = fallbackProfile
-    }
+  try {
+    profile = await fetchUserProfile()
+  } catch {
+    // Backend unreachable or returned a non-2xx status — show session data instead.
+    profile = fallbackProfile
   }
 
   return (
