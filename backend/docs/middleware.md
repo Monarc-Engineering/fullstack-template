@@ -168,18 +168,7 @@ if !ok || geo == nil {
 }
 ```
 
-### RealIP helper
-
-```go
-func RealIP(r *http.Request) string
-```
-
-IP extraction precedence:
-1. First address in `X-Forwarded-For` (proxy/Railway deploys).
-2. `X-Real-IP` header.
-3. `r.RemoteAddr` with port stripped via `net.SplitHostPort`.
-
-`RealIP` is exported for direct use in tests and other packages.
+The IP looked up is `c.ClientIP()`, so it follows `TRUSTED_PROXIES` like the rate limiter (see [Client IP and trusted proxies](#client-ip-and-trusted-proxies)).
 
 ## Adding new middleware
 
