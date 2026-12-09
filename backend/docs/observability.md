@@ -8,6 +8,7 @@ sources:
   - internal/server/server.go
   - internal/bootstrap/bootstrap.go
   - cmd/api/main.go
+  - pkg/logger/sentry.go
 ---
 
 # Observability
@@ -18,6 +19,7 @@ sources:
 |---|---|
 | `github.com/getsentry/sentry-go` | v0.50.0 |
 | `github.com/getsentry/sentry-go/gin` | v0.50.0 |
+| `github.com/getsentry/sentry-go/slog` | v0.50.0 |
 
 ## What is reported
 
@@ -25,6 +27,7 @@ With `SENTRY_DSN` set:
 - **Handler panics**, as error events with a stack trace that reaches the code that panicked.
 - **Request traces** (transactions named `GET /health` etc.): every request locally, 10% in `staging` and `production` (`TracesSampleRate(env)`). A request that panics is recorded with status `internal_error`, not Gin's default 200.
 - Every event carries `environment` (the app's `ENV`) and `release` (`SENTRY_RELEASE`).
+- **Warnings and errors logged with `slog`**, as Sentry Logs linked to the request's trace (see [Logs](#logs)).
 - **No personal data**: `SendDefaultPII` stays off, so client IPs, cookies and request bodies are not attached.
 
 ## Middleware
@@ -74,6 +77,12 @@ sentryOpts := middleware.SentryOptions{
 ```
 
 On shutdown, `cmd/api/main.go` flushes buffered events for up to 2 s, so an error just before a deploy is not lost.
+
+## Logs
+
+`pkg/logger.WithSentry(l)` returns a logger that writes everything `l` does and also sends `Warn` and `Error` records to Sentry as structured logs. `Info` stays local — the request logger writes one `Info` line per request. The `ip` attribute is dropped before anything reaches Sentry.
+
+`server.NewServer` installs it as the default logger right after `RegisterRoutes` starts the SDK (the Sentry handler binds to the client that exists when it is made). With Sentry off, `WithSentry` returns the logger unchanged.
 
 ## Environment variables
 
