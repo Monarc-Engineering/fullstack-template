@@ -56,7 +56,7 @@ A production-ready fullstack starter. Clone it, rename things, and focus on your
 |---|---|---|
 | [Go](https://go.dev/dl/) | 1.26 | |
 | [Node.js](https://nodejs.org/) | 22 | |
-| [pnpm](https://pnpm.io/installation) | any | `npm i -g pnpm` |
+| [pnpm](https://pnpm.io/installation) | 10+ (the project pins 12.4.1 in `web/package.json`; pnpm switches to it automatically) | `npm i -g pnpm` |
 | [Docker Desktop](https://www.docker.com/) | 24 | Required for Postgres and integration tests |
 | [Android Studio Meerkat (2024.3+)](https://developer.android.com/studio) | — | For mobile; needs SDK API 36 + JDK 17 |
 | [Air](https://github.com/air-verse/air) | any | `go install github.com/air-verse/air@latest` |

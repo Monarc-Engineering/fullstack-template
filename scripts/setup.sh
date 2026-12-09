@@ -58,7 +58,7 @@ else
   fail "node not found. Install from https://nodejs.org/"
 fi
 
-# pnpm (any version)
+# pnpm (any recent version — it switches itself to the packageManager version in web/package.json)
 if command -v pnpm &>/dev/null; then
   PNPM_VERSION=$(pnpm --version)
   pass "pnpm $PNPM_VERSION"
