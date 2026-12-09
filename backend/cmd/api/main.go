@@ -47,7 +47,7 @@ func gracefulShutdown(apiServer *http.Server, done chan bool) {
 // @securityDefinitions.apikey	BearerAuth
 // @in							header
 // @name						Authorization
-// @description				Firebase ID token — prefix with "Bearer "
+// @description				Firebase ID token, or a Firebase session cookie from the web app's server — prefix with "Bearer "
 func main() {
 	// Signal-aware context so SIGINT/SIGTERM cancels bootstrap probes immediately.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

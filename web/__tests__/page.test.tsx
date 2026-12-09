@@ -2,9 +2,8 @@ import { render } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import Home from '../app/page'
 
-vi.mock('next-auth/react', () => ({
-  useSession: vi.fn(() => ({ data: null, status: 'unauthenticated' })),
-  SessionProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+vi.mock('@/features/auth/hooks/useSession', () => ({
+  useSession: vi.fn(() => ({ user: null, isAuthenticated: false, isLoading: false })),
 }))
 
 describe('Home page', () => {

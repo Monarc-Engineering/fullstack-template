@@ -1,85 +1,35 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+const api = vi.hoisted(() => ({ backendFetch: vi.fn() }))
+vi.mock('./api', () => api)
+
 import { fetchUserProfile } from './user-profile'
 
-const originalEnv = process.env
+const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 
-beforeEach(() => {
-  process.env = { ...originalEnv, BACKEND_URL: 'http://localhost:8080' }
-})
-
-afterEach(() => {
-  process.env = originalEnv
-  vi.restoreAllMocks()
-})
+afterEach(() => vi.clearAllMocks())
 
 describe('fetchUserProfile', () => {
-  it('returns a UserProfile when the backend responds with 200', async () => {
-    const fakeProfile = {
-      uid: 'firebase-uid-123',
-      email: 'alice@example.com',
-      displayName: 'Alice Example',
-    }
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ data: fakeProfile }),
-      }),
+  it('reads the signed-in user from GET /api/v1/me', async () => {
+    api.backendFetch.mockResolvedValue(
+      respond(200, { data: { uid: 'u1', email: 'ada@example.com', name: 'Ada Lovelace', photoUrl: '', claims: {} } }),
     )
-
-    const result = await fetchUserProfile('firebase-uid-123')
-    expect(result).toEqual(fakeProfile)
+    expect(await fetchUserProfile()).toEqual({ uid: 'u1', email: 'ada@example.com', displayName: 'Ada Lovelace' })
+    expect(api.backendFetch).toHaveBeenCalledWith('/api/v1/me')
   })
 
-  it('sends the X-User-Id header with the provided userId', async () => {
-    const mockFetch = vi.fn().mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        data: { uid: 'u1', email: 'u@e.com', displayName: 'U' },
-      }),
-    })
-    vi.stubGlobal('fetch', mockFetch)
-
-    await fetchUserProfile('my-user-id')
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      'http://localhost:8080/api/v1/me',
-      expect.objectContaining({
-        headers: expect.objectContaining({ 'X-User-Id': 'my-user-id' }),
-      }),
-    )
+  it('falls back to the email when the account has no name', async () => {
+    api.backendFetch.mockResolvedValue(respond(200, { data: { uid: 'u1', email: 'ada@example.com', name: '' } }))
+    expect((await fetchUserProfile()).displayName).toBe('ada@example.com')
   })
 
-  it('throws when the backend returns a non-2xx status', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValueOnce({
-        ok: false,
-        status: 401,
-        statusText: 'Unauthorized',
-      }),
-    )
-
-    await expect(fetchUserProfile('uid')).rejects.toThrow(
-      'Failed to fetch user profile: 401 Unauthorized',
-    )
+  it('throws on a non-2xx response', async () => {
+    api.backendFetch.mockResolvedValue(respond(401, { error: { code: 'unauthorized' } }))
+    await expect(fetchUserProfile()).rejects.toThrow('401')
   })
 
-  it('throws when BACKEND_URL is not set', async () => {
-    delete process.env.BACKEND_URL
-
-    await expect(fetchUserProfile('uid')).rejects.toThrow(
-      'BACKEND_URL environment variable is not set',
-    )
-  })
-
-  it('throws when the network call fails', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockRejectedValueOnce(new Error('Network error')),
-    )
-
-    await expect(fetchUserProfile('uid')).rejects.toThrow('Network error')
+  it('throws when the response has no data envelope', async () => {
+    api.backendFetch.mockResolvedValue(respond(200, {}))
+    await expect(fetchUserProfile()).rejects.toThrow('data envelope')
   })
 })

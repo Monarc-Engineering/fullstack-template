@@ -23,6 +23,8 @@ type Handler struct {
 	userRepo       usecase.UserRepository     // nil when not wired
 	// emailPreview serves /dev/emails, debug mode only; nil disables it.
 	emailPreview http.Handler
+	// adminEmails may use /api/v1/admin (ADMIN_EMAILS); empty admits nobody.
+	adminEmails []string
 	// analytics records product events; nil means off (see events()).
 	analytics usecase.Analytics
 	// trustedProxies may report the client IP in X-Forwarded-For / X-Real-IP.
@@ -65,6 +67,12 @@ func NewHandler(
 // mode only.
 func (h *Handler) WithEmailPreview(preview http.Handler) *Handler {
 	h.emailPreview = preview
+	return h
+}
+
+// WithAdminEmails sets who may use /api/v1/admin (see middleware.RequireAdmin).
+func (h *Handler) WithAdminEmails(emails []string) *Handler {
+	h.adminEmails = emails
 	return h
 }
 

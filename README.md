@@ -21,7 +21,7 @@ A production-ready fullstack starter. Clone it, rename things, and focus on your
 ## Features
 
 - **Go backend** with Gin, structured into clean `cmd/` and `internal/` layers (domain → usecase → infrastructure → transport)
-- **Next.js 16 web app** with React 19, TypeScript 5, Tailwind CSS 4, tRPC, and NextAuth v5
+- **Next.js 16 web app** with React 19, TypeScript 5, Tailwind CSS 4, tRPC, and Firebase Auth with server-side session cookies
 - **Android mobile app** with Kotlin 2.2, Jetpack Compose BOM 2026.02, and Material3
 - **PostgreSQL 16** managed via Docker Compose with goose migrations
 - **Hot reload** on both web (`pnpm dev`) and backend ([Air](https://github.com/air-verse/air))

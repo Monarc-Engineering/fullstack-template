@@ -64,6 +64,7 @@ Production accounts required:
 | `CORS_ALLOWED_ORIGINS` | Yes | Comma-separated list, e.g. `https://app.example.com` |
 | `TRUSTED_PROXIES` | No | IPs/CIDRs allowed to report the client IP. Default (private networks) suits most platforms; behind Cloudflare or another public CDN, list its ranges; `none` trusts no proxy |
 | `SENTRY_DSN` | No | Sentry DSN — omit to disable |
+| `ADMIN_EMAILS` | No | Comma-separated admin emails (verified only) for `/api/v1/admin`; empty = no admins |
 | `POSTHOG_PROJECT_TOKEN` / `POSTHOG_HOST` | No | PostHog server-side product events; the host is required with the token (`backend/docs/analytics.md`) |
 | `RATE_LIMIT_RPS` | No | Requests/sec per IP (default: disabled) |
 | `MAILJET_API_KEY` | No | Mailjet API key — omit to disable email |
@@ -73,7 +74,6 @@ Production accounts required:
 
 | Variable | Required | Description |
 |---|---|---|
-| `AUTH_SECRET` | Yes | `openssl rand -base64 32` |
 | `FIREBASE_PROJECT_ID` | Yes | Same project as backend |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Same service account as backend |
 | `NEXT_PUBLIC_FIREBASE_API_KEY` | Yes | Firebase client config |
@@ -139,7 +139,6 @@ Run through this before going live with any project based on this template.
 
 ### Configuration
 - [ ] `ENV` is set to `production` — enables JSON logging and disables `/debug/pprof` and `/admin/queues`
-- [ ] `AUTH_SECRET` is a strong random value: `openssl rand -base64 32`
 - [ ] `CORS_ALLOWED_ORIGINS` lists your exact domain(s) — never `*` in production
 - [ ] `BLUEPRINT_DB_SSLMODE` is `require`
 - [ ] `RATE_LIMIT_RPS` is configured to a sensible value for your expected traffic

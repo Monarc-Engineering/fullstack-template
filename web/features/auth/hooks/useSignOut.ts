@@ -1,19 +1,18 @@
 'use client'
 
-import { signOut as nextAuthSignOut } from 'next-auth/react'
 import { signOut as firebaseSignOut } from 'firebase/auth'
 import { useRouter } from 'next/navigation'
 import { getFirebaseAuth } from '@/lib/firebase'
+import { endSession } from '../actions'
 
 export function useSignOut() {
   const router = useRouter()
 
   const signOut = async () => {
-    await Promise.all([
-      nextAuthSignOut({ redirect: false }),
-      firebaseSignOut(getFirebaseAuth()),
-    ])
+    // Both halves: the server's session cookie and the browser's Firebase sign-in.
+    await Promise.all([endSession(), firebaseSignOut(getFirebaseAuth())])
     router.push('/login')
+    router.refresh()
   }
 
   return { signOut }

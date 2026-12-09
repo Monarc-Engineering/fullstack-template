@@ -1,6 +1,6 @@
 ---
 topic: data-fetching
-last_verified: 2026-06-25
+last_verified: 2026-12-10
 sources:
   - app/page.tsx
   - app/layout.tsx
@@ -12,6 +12,7 @@ sources:
   - lib/trpc/utils.ts
   - app/providers.tsx
   - lib/user-profile.ts
+  - lib/api.ts
   - app/(dashboard)/dashboard/page.tsx
   - app/(dashboard)/dashboard/ProfileCard.tsx
 ---
@@ -72,7 +73,7 @@ Use tRPC with React Query (via `trpc.<router>.<procedure>.useQuery()`) for clien
 
 ## Backend URL
 Backend runs at `http://localhost:8080` in development.
-Store in an env var for production: `process.env.NEXT_PUBLIC_API_URL` (client-accessible) or `process.env.API_URL` (server-only).
+Server code reads `BACKEND_URL` (server-only) through `backendFetch`; browser code that must call the API directly reads `NEXT_PUBLIC_BACKEND_URL`.
 
 ## Error handling
 - Throw in `async` Server Components — Next.js catches it and renders `error.tsx`.
@@ -116,61 +117,57 @@ export function HealthStatus() {
 
 See [`docs/trpc.md`](trpc.md) for full setup details, context, protected procedures, and how to add new routers.
 
-## Backend fetch utility pattern (`lib/user-profile.ts`)
+## Calling the Go API from the server — `backendFetch` (`lib/api.ts`)
 
-For fetches to the Go backend that don't warrant a tRPC procedure, place a typed utility function in `lib/`. The `fetchUserProfile` utility in `lib/user-profile.ts` demonstrates the canonical shape:
+Every server-side call to the Go API goes through `backendFetch(path, init)`. It prefixes `BACKEND_URL`, sets `cache: 'no-store'`, and sends the signed-in user's **Firebase session cookie as the bearer token** — the API's `FirebaseAuth` middleware accepts it, so protected routes work from Server Components, Server Actions and tRPC exactly as they do from the mobile app. With nobody signed in, no `Authorization` header is sent.
 
 ```ts
-// lib/user-profile.ts
-export interface UserProfile {
-  uid: string
-  email: string
-  displayName: string
-}
+import { backendFetch } from '@/lib/api'
 
-export async function fetchUserProfile(userId: string): Promise<UserProfile> {
-  const backendUrl = process.env.BACKEND_URL   // server-only env var
-  if (!backendUrl) throw new Error('BACKEND_URL environment variable is not set')
+const res = await backendFetch('/api/v1/me')
+const res2 = await backendFetch('/api/v1/me', { method: 'PUT', body: JSON.stringify({ name }), headers: { 'Content-Type': 'application/json' } })
+```
 
-  const res = await fetch(`${backendUrl}/api/v1/me`, {
-    cache: 'no-store',
-    headers: { 'X-User-Id': userId },
-  })
+`lib/api.ts` imports `server-only`; importing it from a Client Component fails the build.
 
-  if (!res.ok) {
-    throw new Error(`Failed to fetch user profile: ${res.status} ${res.statusText}`)
-  }
+### A typed utility on top (`lib/user-profile.ts`)
 
-  const body = (await res.json()) as { data: UserProfile }
-  return body.data   // unwrap Go backend { "data": ... } envelope
+For calls that don't warrant a tRPC procedure, wrap `backendFetch` in a typed function in `lib/`:
+
+```ts
+export async function fetchUserProfile(): Promise<UserProfile> {
+  const res = await backendFetch('/api/v1/me')
+  if (!res.ok) throw new Error(`Failed to fetch user profile: ${res.status} ${res.statusText}`)
+  const body = (await res.json()) as { data?: { uid: string; email?: string; name?: string } }
+  if (!body.data) throw new Error('Backend response missing data envelope')
+  const { uid, email = '', name } = body.data
+  return { uid, email, displayName: name || email }
 }
 ```
 
 Key rules:
-- Use `process.env.BACKEND_URL` (no `NEXT_PUBLIC_` prefix) — the utility runs server-side only.
-- Always assert `res.ok` before calling `.res.json()`.
-- Unwrap the Go backend's `{ "data": ... }` envelope before returning.
-- `cache: 'no-store'` — user-specific data must not be cached across requests.
+- Always assert `res.ok` before `res.json()`.
+- Unwrap the Go backend's `{ "data": ... }` envelope, and map its field names (`name`) onto the UI's (`displayName`).
+- Test it by mocking `./api` (`lib/user-profile.test.ts`); test `backendFetch` itself by mocking `./session` and `fetch` (`lib/api.test.ts`).
 
 ### Server Component with fallback
 
-`app/(dashboard)/dashboard/page.tsx` calls `fetchUserProfile` inside a Server Component and falls back to session data when the backend is unreachable:
+`app/(dashboard)/dashboard/page.tsx` calls `fetchUserProfile` and falls back to session data when the backend is unreachable:
 
 ```tsx
-// app/(dashboard)/dashboard/page.tsx
 export default async function DashboardPage() {
-  const session = await auth()
+  const session = await getSession()
   if (!session) redirect('/login')
 
   const fallbackProfile: UserProfile = {
-    uid: session.user?.id ?? '',
-    email: session.user?.email ?? '',
-    displayName: session.user?.name ?? session.user?.email ?? 'User',
+    uid: session.uid,
+    email: session.email ?? '',
+    displayName: session.name ?? session.email ?? 'User',
   }
 
   let profile: UserProfile = fallbackProfile
   try {
-    profile = await fetchUserProfile(fallbackProfile.uid)
+    profile = await fetchUserProfile()
   } catch {
     profile = fallbackProfile
   }
@@ -181,4 +178,4 @@ export default async function DashboardPage() {
 
 `ProfileCard` (`app/(dashboard)/dashboard/ProfileCard.tsx`) is a pure Server Component — no `"use client"` directive — that receives a `UserProfile` prop and renders it.
 
-> Auth note: NextAuth is configured with the JWT/Credentials strategy. The original Firebase ID token is not stored in the session — only decoded claims (uid, email, name) are. `fetchUserProfile` therefore sends `X-User-Id` instead of a Firebase Bearer token.
+> Auth note: the page reads the signed-in user with `getSession()` (Firebase session cookie, see [auth](auth.md)).

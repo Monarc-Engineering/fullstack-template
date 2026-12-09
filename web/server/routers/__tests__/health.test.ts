@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 
-vi.mock('@/auth', () => ({
-  auth: vi.fn().mockResolvedValue(null),
+vi.mock('@/lib/session', () => ({
+  getSession: vi.fn().mockResolvedValue(null),
 }))
 
 import { appRouter } from '../_app'

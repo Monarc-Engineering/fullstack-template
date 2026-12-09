@@ -7,6 +7,11 @@ definitions:
         type: object
       email:
         type: string
+      emailVerified:
+        description: |-
+          EmailVerified is Firebase's email_verified claim. Google sign-ins arrive
+          verified; email/password accounts only after the verification link.
+        type: boolean
       name:
         type: string
       photoUrl:
@@ -52,6 +57,13 @@ definitions:
       photo_url:
         type: string
       updated_at:
+        type: string
+    type: object
+  handlers.adminMeResponse:
+    properties:
+      email:
+        type: string
+      uid:
         type: string
     type: object
   handlers.presignRequest:
@@ -132,6 +144,35 @@ paths:
       summary: Asynq job monitoring UI
       tags:
       - observability
+  /api/v1/admin/me:
+    get:
+      description: 200 when the caller's verified email is on ADMIN_EMAILS; 403 otherwise.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.adminMeResponse'
+        "401":
+          description: Missing or invalid token
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "403":
+          description: Not an admin
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Check admin access
+      tags:
+      - admin
   /api/v1/fcm/register:
     post:
       consumes:
@@ -466,7 +507,8 @@ paths:
       - websocket
 securityDefinitions:
   BearerAuth:
-    description: Firebase ID token — prefix with "Bearer "
+    description: Firebase ID token, or a Firebase session cookie from the web app's
+      server — prefix with "Bearer "
     in: header
     name: Authorization
     type: apiKey

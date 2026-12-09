@@ -1,33 +1,27 @@
-import { auth } from '@/auth'
 import { redirect } from 'next/navigation'
+import { getSession } from '@/lib/session'
 import { fetchUserProfile } from '@/lib/user-profile'
 import type { UserProfile } from '@/lib/user-profile'
 import { ProfileCard } from './ProfileCard'
 
 export default async function DashboardPage() {
-  const session = await auth()
+  const session = await getSession()
   if (!session) redirect('/login')
 
   // Build a fallback profile from session data in case the backend fetch fails.
-  // Note: NextAuth is configured with the JWT strategy using a Credentials provider
-  // that verifies the Firebase ID token server-side during sign-in. The original
-  // Firebase ID token is not forwarded into the NextAuth session — only the decoded
-  // claims are stored (id, email, name). The backend fetch therefore cannot use a
-  // Firebase Bearer token; it sends X-User-Id instead.
   const fallbackProfile: UserProfile = {
-    uid: session.user?.id ?? '',
-    email: session.user?.email ?? '',
-    displayName: session.user?.name ?? session.user?.email ?? 'User',
+    uid: session.uid,
+    email: session.email ?? '',
+    displayName: session.name ?? session.email ?? 'User',
   }
 
+  // The API is called as the signed-in user (lib/api.ts forwards the session cookie).
   let profile: UserProfile = fallbackProfile
-  if (fallbackProfile.uid) {
-    try {
-      profile = await fetchUserProfile(fallbackProfile.uid)
-    } catch {
-      // Backend unreachable or returned a non-2xx status — show session data instead.
-      profile = fallbackProfile
-    }
+  try {
+    profile = await fetchUserProfile()
+  } catch {
+    // Backend unreachable or returned a non-2xx status — show session data instead.
+    profile = fallbackProfile
   }
 
   return (

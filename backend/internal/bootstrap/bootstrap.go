@@ -77,6 +77,8 @@ type Config struct {
 	R2PublicURL                string
 	IPAPIKey                   string
 	CORSAllowedOrigins         []string
+	// AdminEmails may use /api/v1/admin (ADMIN_EMAILS, comma-separated).
+	AdminEmails []string
 	// PostHog product analytics; both optional (token set requires host).
 	PostHogProjectToken string
 	PostHogHost         string
@@ -285,10 +287,22 @@ func loadConfig() Config {
 		IPAPIKey:                   os.Getenv("IPAPI_KEY"),
 		CORSAllowedOrigins:         corsOrigins,
 		TrustedProxies:             trustedProxies,
+		AdminEmails:                parseEmails(os.Getenv("ADMIN_EMAILS")),
 		PostHogProjectToken:        strings.TrimSpace(os.Getenv("POSTHOG_PROJECT_TOKEN")),
 		PostHogHost:                strings.TrimSpace(os.Getenv("POSTHOG_HOST")),
 		DB:                         postgres.ConfigFromEnv(os.Getenv),
 	}
+}
+
+// parseEmails splits a comma-separated list, lower-cased and trimmed, without blanks.
+func parseEmails(raw string) []string {
+	var out []string
+	for _, e := range strings.Split(raw, ",") {
+		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 func validateConfig(cfg Config, log *slog.Logger) error {

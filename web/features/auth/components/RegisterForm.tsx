@@ -3,7 +3,6 @@
 import { useForm } from 'react-hook-form'
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth'
-import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -17,9 +16,15 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { getFirebaseAuth } from '@/lib/firebase'
+import { completeSignIn } from '../complete-sign-in'
 import { registerSchema, type RegisterFormValues } from '../validation'
 
-export function RegisterForm() {
+export interface RegisterFormProps {
+  /** Where to go once signed in; already checked with safeRedirect. */
+  redirectTo?: string
+}
+
+export function RegisterForm({ redirectTo = '/dashboard' }: RegisterFormProps) {
   const router = useRouter()
 
   const form = useForm<RegisterFormValues>({
@@ -35,14 +40,14 @@ export function RegisterForm() {
         values.password,
       )
       await updateProfile(credential.user, { displayName: values.name })
-      const idToken = await credential.user.getIdToken()
-      const result = await signIn('credentials', { idToken, redirect: false })
-      if (result?.error) {
+      // Fresh token, so the session carries the display name just set.
+      if (!(await completeSignIn(credential.user, { refreshToken: true }))) {
         toast.error('Account created but sign-in failed. Please try signing in.')
         router.push('/login')
         return
       }
-      router.push('/dashboard')
+      router.push(redirectTo)
+      router.refresh()
     } catch (err) {
       const code = (err as { code?: string }).code
       if (code === 'auth/email-already-in-use') {

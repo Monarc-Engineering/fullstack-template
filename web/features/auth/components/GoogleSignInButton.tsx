@@ -2,15 +2,20 @@
 
 import { useState } from 'react'
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth'
-import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { getFirebaseAuth } from '@/lib/firebase'
+import { completeSignIn } from '../complete-sign-in'
 
 const POPUP_DISMISSED = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request'])
 
-export function GoogleSignInButton() {
+export interface GoogleSignInButtonProps {
+  /** Where to go once signed in; already checked with safeRedirect. */
+  redirectTo?: string
+}
+
+export function GoogleSignInButton({ redirectTo = '/dashboard' }: GoogleSignInButtonProps) {
   const router = useRouter()
   const [isPending, setIsPending] = useState(false)
 
@@ -18,10 +23,12 @@ export function GoogleSignInButton() {
     setIsPending(true)
     try {
       const result = await signInWithPopup(getFirebaseAuth(), new GoogleAuthProvider())
-      const idToken = await result.user.getIdToken()
-      const res = await signIn('credentials', { idToken, redirect: false })
-      if (res?.ok) router.push('/dashboard')
-      else toast.error('Sign-in failed. Please try again.')
+      if (await completeSignIn(result.user)) {
+        router.push(redirectTo)
+        router.refresh()
+      } else {
+        toast.error('Sign-in failed. Please try again.')
+      }
     } catch (err) {
       const code = (err as { code?: string }).code
       if (!code || !POPUP_DISMISSED.has(code)) {

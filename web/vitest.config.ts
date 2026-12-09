@@ -15,6 +15,7 @@ export default defineConfig({
       '@': path.resolve(__dirname, '.'),
       'next/image': path.resolve(__dirname, './__mocks__/next/image.tsx'),
       'next/link': path.resolve(__dirname, './__mocks__/next/link.tsx'),
+      'server-only': path.resolve(__dirname, './__mocks__/server-only.ts'),
     },
   },
 })

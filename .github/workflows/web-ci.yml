@@ -49,7 +49,6 @@ jobs:
       - name: E2E tests
         run: pnpm test:e2e
         env:
-          AUTH_SECRET: ci-test-secret-not-used-in-prod
           NEXT_PUBLIC_FIREBASE_API_KEY: placeholder
           NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: placeholder.firebaseapp.com
           NEXT_PUBLIC_FIREBASE_PROJECT_ID: placeholder

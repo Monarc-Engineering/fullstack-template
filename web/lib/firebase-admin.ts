@@ -20,6 +20,11 @@ function getAdminApp() {
   return initializeApp({ projectId })
 }
 
+/** The Firebase Admin Auth client (server only). */
+export function getAdminAuth() {
+  return getAuth(getAdminApp())
+}
+
 export async function verifyFirebaseToken(idToken: string) {
-  return getAuth(getAdminApp()).verifyIdToken(idToken)
+  return getAdminAuth().verifyIdToken(idToken)
 }

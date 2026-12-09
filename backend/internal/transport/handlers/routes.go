@@ -123,5 +123,12 @@ func (h *Handler) RegisterRoutes(rps float64, burst int, sentryOpts middleware.S
 		api.DELETE("/storage/:key", h.DeleteObjectHandler)
 	}
 
+	// Admin routes: signed-in users whose verified email is on ADMIN_EMAILS.
+	// Only when auth is on — without a verifier nobody could be checked.
+	if h.verifier != nil {
+		admin := api.Group("/admin", middleware.RequireAdmin(h.adminEmails))
+		admin.GET("/me", h.AdminMeHandler)
+	}
+
 	return r
 }

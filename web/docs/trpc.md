@@ -1,6 +1,6 @@
 ---
 topic: trpc
-last_verified: 2026-06-27
+last_verified: 2026-12-10
 sources:
   - server/trpc.ts
   - server/routers/_app.ts
@@ -12,7 +12,7 @@ sources:
   - lib/trpc/server.ts
   - app/providers.tsx
   - auth.ts
-  - app/api/auth/[...nextauth]/route.ts
+  - lib/session.ts
 ---
 
 # tRPC
@@ -40,7 +40,7 @@ export interface TRPCContext {
 export async function createTRPCContext({ req }: { req: NextRequest }): Promise<TRPCContext>
 ```
 
-`createTRPCContext` calls `auth()` from NextAuth (`@/auth`) to resolve the current session, then returns `{ req, session }`.
+`createTRPCContext` calls `getSession()` (`lib/session.ts`) to verify the Firebase session cookie, then returns `{ req, session }` where `session` is `SessionUser | null`. `protectedProcedure` throws `UNAUTHORIZED` when it is `null` and narrows it for the procedure.
 
 ### Procedure types
 
@@ -149,22 +149,19 @@ export default async function HealthPage() {
 
 ## Provider wiring (`app/providers.tsx` + `app/layout.tsx`)
 
-`app/providers.tsx` is a thin `'use client'` wrapper. From outermost to innermost: `NuqsAdapter` (URL search-param state), `SessionProvider` (next-auth session), `TRPCProvider` (React Query + tRPC). A `Toaster` is rendered as a sibling of `TRPCProvider` inside `SessionProvider`:
+`app/providers.tsx` is a thin `'use client'` wrapper. From outermost to innermost: `NuqsAdapter` (URL search-param state), then `TRPCProvider` (React Query + tRPC) with a `Toaster` beside it. There is no session provider: client UI reads Firebase's auth state through `useSession()` (see [auth](auth.md)).
 
 ```tsx
 'use client'
 import { TRPCProvider } from '@/lib/trpc/client'
-import { SessionProvider } from 'next-auth/react'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { Toaster } from '@/components/ui/sonner'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <NuqsAdapter>
-      <SessionProvider>
-        <TRPCProvider>{children}</TRPCProvider>
-        <Toaster richColors position="top-right" />
-      </SessionProvider>
+      <TRPCProvider>{children}</TRPCProvider>
+      <Toaster richColors position="top-right" />
     </NuqsAdapter>
   )
 }
@@ -257,38 +254,21 @@ export const appRouter = router({
 
 Procedures are tested directly via `appRouter.createCaller(ctx)` — no HTTP server needed.
 
-`createTRPCContext` calls `auth()` from NextAuth, so **every test file that calls `createTRPCContext` must mock `@/auth`**:
+`createTRPCContext` calls `getSession()`, so **every test file that calls `createTRPCContext` mocks `@/lib/session`**. Pattern from `server/routers/__tests__/auth.test.ts`:
 
 ```ts
-vi.mock('@/auth', () => ({
-  auth: vi.fn(),
-}))
+import { describe, it, expect, vi } from 'vitest'
+import type { SessionUser } from '@/lib/session'
 
-import { auth } from '@/auth'
-const mockAuth = vi.mocked(auth)
-```
+const session = vi.hoisted(() => ({ getSession: vi.fn() }))
+vi.mock('@/lib/session', () => session)
 
-Pattern from `server/routers/__tests__/auth.test.ts`:
-
-```ts
-import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { appRouter } from '../_app'
 import { createTRPCContext } from '../../trpc'
-import type { Session } from 'next-auth'
 
-vi.mock('@/auth', () => ({ auth: vi.fn() }))
-
-import { auth } from '@/auth'
-const mockAuth = vi.mocked(auth)
-
-const validSession: Session = {
-  user: { id: '123', email: 'test@example.com', name: 'Test User' },
-  expires: '2099-01-01T00:00:00.000Z',
-}
-
-function makeContext(session: Session | null = null) {
+function makeContext(user: SessionUser | null = null) {
   const req = new Request('http://localhost/api/trpc') as NextRequest
-  mockAuth.mockResolvedValue(session)
+  session.getSession.mockResolvedValue(user)
   return createTRPCContext({ req })
 }
 
@@ -299,7 +279,7 @@ it('throws UNAUTHORIZED when no session present', async () => {
 })
 
 it('allows access with valid session', async () => {
-  const ctx = await makeContext(validSession)
+  const ctx = await makeContext({ uid: '123', email: 'test@example.com', name: null, picture: null })
   const caller = appRouter.createCaller(ctx)
   const result = await caller.auth.session()
   expect(result).toMatchObject({ authenticated: true, user: { email: 'test@example.com' } })

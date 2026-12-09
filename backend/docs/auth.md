@@ -1,6 +1,6 @@
 ---
 topic: auth
-last_verified: 2026-06-15
+last_verified: 2026-12-10
 sources:
   - internal/usecase/auth_usecase.go
   - internal/transport/middleware/auth.go
@@ -9,6 +9,8 @@ sources:
   - internal/transport/handlers/routes.go
   - internal/server/server.go
   - pkg/firebase/admin.go
+  - internal/transport/middleware/admin.go
+  - internal/transport/handlers/admin_handler.go
   - internal/bootstrap/bootstrap.go
 ---
 
@@ -35,9 +37,10 @@ type FirebaseToken struct {
 Both interfaces live in `internal/usecase/auth_usecase.go`.
 
 ```go
-// FirebaseTokenVerifier can verify a raw Firebase ID token string.
+// FirebaseTokenVerifier verifies an ID token or a session cookie.
 type FirebaseTokenVerifier interface {
     VerifyIDToken(ctx context.Context, idToken string) (*FirebaseToken, error)
+    VerifySessionCookie(ctx context.Context, sessionCookie string) (*FirebaseToken, error)
 }
 
 // FirebaseAdminClient extends FirebaseTokenVerifier with user-management operations.
@@ -63,6 +66,15 @@ func NewAuthClient(ctx context.Context, projectID, credentialsJSON string) (usec
 
 The returned value is `*authClientAdapter`, a private type that wraps `*auth.Client` from the Firebase Admin SDK. This adapter satisfies both `FirebaseTokenVerifier` and `FirebaseAdminClient` without leaking the SDK type into the application layer.
 
+## Two kinds of bearer token
+
+| Caller | Sends | Verified with |
+|---|---|---|
+| Android app, browser code calling the API directly (storage presign, FCM) | Firebase **ID token** (1 h, refreshed by the Firebase SDK) | `VerifyIDToken` |
+| The web app's server (Server Components, Server Actions, tRPC) calling on the signed-in user's behalf | The user's Firebase **session cookie** (minted at sign-in, see `web/docs/auth.md`) | `VerifySessionCookie` |
+
+Both arrive as `Authorization: Bearer <token>` and produce the same `*FirebaseToken`, so handlers don't care which one was used. Session cookies are checked for signature and expiry only (no per-request revocation lookup).
+
 ## FirebaseAuth middleware
 
 Defined in `internal/transport/middleware/auth.go`.
@@ -75,7 +87,7 @@ func FirebaseAuth(verifier usecase.FirebaseTokenVerifier) gin.HandlerFunc
 
 For every request the middleware:
 1. Reads the `Authorization` header; aborts with `401` if the header is missing or does not start with `Bearer `.
-2. Calls `verifier.VerifyIDToken(ctx, idToken)`.
+2. Calls `verifier.VerifyIDToken(ctx, token)`; if that fails, `verifier.VerifySessionCookie(ctx, token)`.
 3. On success: stores `*usecase.FirebaseToken` in the Gin context under `FirebaseClaimsKey` and calls `c.Next()`.
 4. On error: aborts with `401` and `{"error": "invalid or expired token"}`.
 
@@ -84,6 +96,21 @@ Retrieve claims inside a handler:
 val, _ := c.Get(middleware.FirebaseClaimsKey)
 token, ok := val.(*usecase.FirebaseToken)
 ```
+
+## Admin access
+
+Admins are signed-in users whose **verified** email is on `ADMIN_EMAILS` (comma-separated, case-insensitive). This replaces a shared admin password, as ActionChallenge did: every admin action traces to a person, and access is granted or removed per email.
+
+```go
+admin := api.Group("/admin", middleware.RequireAdmin(h.adminEmails)) // after FirebaseAuth
+admin.GET("/me", h.AdminMeHandler)
+```
+
+- `401` without a token; `403` (`NOT_ADMIN`) when the email is unverified, missing or not listed. An unverified email is refused even when listed — anyone can sign up claiming an address. Google sign-ins arrive verified.
+- An empty `ADMIN_EMAILS` admits nobody. The group is only registered when Firebase auth is on.
+- `FirebaseToken.EmailVerified` carries Firebase's `email_verified` claim.
+- `GET /api/v1/admin/me` answers 200 for admins. The web app's `isAdmin()` asks it, so the allowlist lives only here.
+- Add admin routes to the same group.
 
 ## MeHandler (GET /api/v1/me)
 

@@ -1,57 +1,65 @@
-import { describe, it, expect, vi } from 'vitest'
-import { renderHook } from '@testing-library/react'
-import { useSession } from '../hooks/useSession'
+import { act, renderHook } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { User } from 'firebase/auth'
 
-vi.mock('next-auth/react', () => ({
-  useSession: vi.fn(),
+type Listener = (user: User | null) => void
+const firebase = vi.hoisted(() => ({
+  listener: null as ((user: unknown) => void) | null,
+  unsubscribe: vi.fn(),
+  getFirebaseAuth: vi.fn(() => ({})),
 }))
 
-import { useSession as useNextAuthSession } from 'next-auth/react'
-const mockUseSession = vi.mocked(useNextAuthSession)
+vi.mock('firebase/auth', () => ({
+  onAuthStateChanged: (_auth: unknown, cb: (user: unknown) => void) => {
+    firebase.listener = cb
+    return firebase.unsubscribe
+  },
+}))
+vi.mock('@/lib/firebase', () => ({ getFirebaseAuth: firebase.getFirebaseAuth }))
+
+import { useSession } from '../hooks/useSession'
+
+const emit = (user: Partial<User> | null) => act(() => (firebase.listener as Listener)(user as User | null))
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  firebase.listener = null
+  firebase.getFirebaseAuth.mockImplementation(() => ({}))
+})
 
 describe('useSession', () => {
-  it('returns unauthenticated state when no session', () => {
-    mockUseSession.mockReturnValue({
-      data: null,
-      status: 'unauthenticated',
-      update: vi.fn(),
-    })
-
+  it('is loading until Firebase reports the sign-in state', () => {
     const { result } = renderHook(() => useSession())
-
-    expect(result.current.isAuthenticated).toBe(false)
-    expect(result.current.isLoading).toBe(false)
-    expect(result.current.user).toBeNull()
+    expect(result.current).toEqual({ user: null, isAuthenticated: false, isLoading: true })
   })
 
-  it('returns loading state', () => {
-    mockUseSession.mockReturnValue({
-      data: null,
-      status: 'loading',
-      update: vi.fn(),
-    })
-
+  it('is signed out when Firebase reports no user', () => {
     const { result } = renderHook(() => useSession())
-
-    expect(result.current.isLoading).toBe(true)
-    expect(result.current.isAuthenticated).toBe(false)
+    emit(null)
+    expect(result.current).toEqual({ user: null, isAuthenticated: false, isLoading: false })
   })
 
-  it('returns authenticated state with user', () => {
-    mockUseSession.mockReturnValue({
-      data: {
-        user: { id: '1', name: 'Grace Noble', email: 'grace@example.com', image: null },
-        expires: '2099-01-01',
-      },
-      status: 'authenticated',
-      update: vi.fn(),
-    })
-
+  it("maps the Firebase user onto the app's user", () => {
     const { result } = renderHook(() => useSession())
+    emit({ uid: 'u1', displayName: 'Ada Lovelace', email: 'ada@example.com', photoURL: 'https://img/a.png' })
+    expect(result.current).toEqual({
+      user: { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com', image: 'https://img/a.png' },
+      isAuthenticated: true,
+      isLoading: false,
+    })
+  })
 
-    expect(result.current.isAuthenticated).toBe(true)
-    expect(result.current.isLoading).toBe(false)
-    expect(result.current.user?.email).toBe('grace@example.com')
-    expect(result.current.user?.name).toBe('Grace Noble')
+  it('stops listening on unmount', () => {
+    const { unmount } = renderHook(() => useSession())
+    unmount()
+    expect(firebase.unsubscribe).toHaveBeenCalledTimes(1)
+  })
+
+  it('treats an unconfigured Firebase as signed out instead of crashing the page', () => {
+    firebase.getFirebaseAuth.mockImplementation(() => {
+      throw new Error('auth/invalid-api-key')
+    })
+    const { result } = renderHook(() => useSession())
+    expect(result.current).toEqual({ user: null, isAuthenticated: false, isLoading: false })
   })
 })

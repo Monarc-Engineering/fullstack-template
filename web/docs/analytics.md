@@ -36,6 +36,18 @@ Set both on production only, so local runs and previews aren't counted.
 | `disable_session_recording` | `true` | Sentry Replay already records sessions, masked |
 | `before_send` | `withoutGeoIP` | Sets `$geoip_disable` on every event, so no location is derived from the IP address |
 
+## Who is signed in
+
+`<AnalyticsIdentity />` (in `app/providers.tsx`) follows `useSession()` and calls `syncIdentity(uid)` (`lib/analytics.ts`):
+
+- **Sign-in** → `posthog.identify(<Firebase UID>)`, once. No email or name is sent; add person properties deliberately if your privacy policy allows.
+- **Sign-out** → `posthog.reset()`, so the next person on the device isn't counted as the last.
+- **Different account without signing out** (here, or persisted from an earlier visit) → reset, then identify, so one person's events never carry on under another's ID.
+- **Anonymous visitor** → nothing. Resetting them on every page load would make each visit a new person (`resetOnSignOut`, from common-mind).
+- It waits while Firebase restores a saved sign-in, so a returning user isn't briefly treated as signed out.
+
+The backend can capture events for the same person by passing the Firebase UID as the distinct ID (`backend/docs/analytics.md`).
+
 ## The /ingest proxy
 
 `next.config.ts` adds two rewrites from `posthogRewrites(NEXT_PUBLIC_POSTHOG_HOST)`: `/ingest/static/*` to the region's assets host and `/ingest/*` to its ingestion host. `skipTrailingSlashRedirect: true` is required — PostHog's API paths end in a slash, and Next's trailing-slash redirect would break ingestion. With no host set there are no rewrites.

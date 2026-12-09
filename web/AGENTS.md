@@ -114,4 +114,4 @@ See [`docs/testing.md`](docs/testing.md) for full setup details and conventions.
 - **Tailwind CSS v4** — no CSS modules, no inline `style={}`, no other CSS frameworks
 - **No `any`** — use proper interfaces or `unknown`
 - **Data fetching** — fetch in Server Components or Server Actions, not in client-side `useEffect`
-- **Backend calls** — go through Server Components or Server Actions; never fetch `localhost:8080` from client components
+- **Backend calls** — go through Server Components or Server Actions with `backendFetch` (`lib/api.ts`), which calls the API as the signed-in user; never fetch `localhost:8080` from client components

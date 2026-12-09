@@ -1,6 +1,6 @@
 # ADR 0004 — Firebase Authentication (cross-platform)
 
-**Status:** Accepted  
+**Status:** Accepted — step 5 amended by [0009](0009-firebase-session-cookies.md)  
 **Date:** 2026-06-25
 
 ## Context
@@ -22,7 +22,7 @@ Use **Firebase Authentication** for identity management across all three layers.
 2. Firebase issues a short-lived ID token (1 hour).
 3. The client sends the ID token as `Authorization: Bearer <token>` to the Go backend.
 4. The Go backend verifies the token using the Firebase Admin SDK (`firebase.google.com/go/v4`).
-5. On the web, NextAuth wraps Firebase sign-in with a server-side session; only the decoded claims (uid, email, name) are stored in the NextAuth JWT — the raw Firebase ID token is not forwarded.
+5. ~~On the web, NextAuth wraps Firebase sign-in with a server-side session; only the decoded claims (uid, email, name) are stored in the NextAuth JWT — the raw Firebase ID token is not forwarded.~~ Superseded by [0009](0009-firebase-session-cookies.md): the web server uses Firebase session cookies and forwards them to the API.
 
 **Error responses** from the backend FirebaseAuth middleware use the standard envelope:
 ```json

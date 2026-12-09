@@ -1,8 +1,8 @@
-import { auth } from '@/auth'
 import { redirect } from 'next/navigation'
+import { getSession } from '@/lib/session'
 
 export default async function SettingsPage() {
-  const session = await auth()
+  const session = await getSession()
   if (!session) redirect('/login')
 
   return (
@@ -14,10 +14,8 @@ export default async function SettingsPage() {
       <div className="rounded-lg border p-6">
         <h2 className="text-sm font-medium">Account</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {session.user?.name && (
-            <span className="block">{session.user.name}</span>
-          )}
-          {session.user?.email}
+          {session.name && <span className="block">{session.name}</span>}
+          {session.email}
         </p>
       </div>
     </div>

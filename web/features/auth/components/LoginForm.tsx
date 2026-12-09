@@ -3,7 +3,6 @@
 import { useForm } from 'react-hook-form'
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { signInWithEmailAndPassword } from 'firebase/auth'
-import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -17,9 +16,15 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { getFirebaseAuth } from '@/lib/firebase'
+import { completeSignIn } from '../complete-sign-in'
 import { loginSchema, type LoginFormValues } from '../validation'
 
-export function LoginForm() {
+export interface LoginFormProps {
+  /** Where to go once signed in; already checked with safeRedirect. */
+  redirectTo?: string
+}
+
+export function LoginForm({ redirectTo = '/dashboard' }: LoginFormProps) {
   const router = useRouter()
 
   const form = useForm<LoginFormValues>({
@@ -34,13 +39,12 @@ export function LoginForm() {
         values.email,
         values.password,
       )
-      const idToken = await credential.user.getIdToken()
-      const result = await signIn('credentials', { idToken, redirect: false })
-      if (result?.error) {
-        toast.error('Invalid email or password')
+      if (!(await completeSignIn(credential.user))) {
+        toast.error('Sign-in failed. Please try again.')
         return
       }
-      router.push('/dashboard')
+      router.push(redirectTo)
+      router.refresh()
     } catch {
       toast.error('Invalid email or password')
     }

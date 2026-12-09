@@ -63,3 +63,40 @@ export const track = (event: string, properties?: Record<string, unknown>) => {
   if (!posthog.__loaded) return
   posthog.capture(event, properties)
 }
+
+/**
+ * When nobody is signed in, whether PostHog's identity must be cleared: when
+ * someone signed out on this page, or when PostHog's storage still holds a
+ * signed-in user from an earlier visit (its persisted $user_state). Never for
+ * an anonymous visitor — resetting them on every load would make each visit a
+ * new person. From common-mind.
+ */
+export const resetOnSignOut = (identifiedThisPage: string | null, userState: unknown) =>
+  identifiedThisPage !== null || userState === 'identified'
+
+/**
+ * Keeps PostHog's identity in step with who is signed in. Identifies by
+ * Firebase UID only — no email or name. Resets on sign-out, and before
+ * identifying a different account, so one person's events never carry on
+ * under another's ID. A no-op while analytics is off.
+ */
+export function createIdentitySync() {
+  let identifiedThisPage: string | null = null
+  return (uid: string | null) => {
+    if (!posthog.__loaded) return
+    if (uid === null) {
+      if (resetOnSignOut(identifiedThisPage, posthog.get_property('$user_state'))) posthog.reset()
+      identifiedThisPage = null
+      return
+    }
+    if (uid === identifiedThisPage) return
+    const persistedOther =
+      posthog.get_property('$user_state') === 'identified' && posthog.get_distinct_id() !== uid
+    if (identifiedThisPage !== null || persistedOther) posthog.reset()
+    posthog.identify(uid)
+    identifiedThisPage = uid
+  }
+}
+
+/** The app's identity sync (components/common/AnalyticsIdentity.tsx). */
+export const syncIdentity = createIdentitySync()

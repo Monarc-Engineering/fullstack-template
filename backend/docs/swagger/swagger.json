@@ -50,6 +50,53 @@
                 }
             }
         },
+        "/api/v1/admin/me": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "200 when the caller's verified email is on ADMIN_EMAILS; 403 otherwise.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Check admin access",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.adminMeResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Missing or invalid token",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "error": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Not an admin",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "error": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/fcm/register": {
             "post": {
                 "security": [
@@ -575,6 +622,10 @@
                 "email": {
                     "type": "string"
                 },
+                "emailVerified": {
+                    "description": "EmailVerified is Firebase's email_verified claim. Google sign-ins arrive\nverified; email/password accounts only after the verification link.",
+                    "type": "boolean"
+                },
                 "name": {
                     "type": "string"
                 },
@@ -643,6 +694,17 @@
                     "type": "string"
                 },
                 "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "handlers.adminMeResponse": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "uid": {
                     "type": "string"
                 }
             }
@@ -718,7 +780,7 @@
     },
     "securityDefinitions": {
         "BearerAuth": {
-            "description": "Firebase ID token — prefix with \"Bearer \"",
+            "description": "Firebase ID token, or a Firebase session cookie from the web app's server — prefix with \"Bearer \"",
             "type": "apiKey",
             "name": "Authorization",
             "in": "header"
