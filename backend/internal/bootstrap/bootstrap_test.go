@@ -253,6 +253,25 @@ func TestValidateConfig_TrustedProxiesInvalid(t *testing.T) {
 	}
 }
 
+func TestLoadConfig_PostHog(t *testing.T) {
+	t.Setenv("POSTHOG_PROJECT_TOKEN", " phc_test ")
+	t.Setenv("POSTHOG_HOST", "https://eu.i.posthog.com")
+	cfg := loadConfig()
+	if cfg.PostHogProjectToken != "phc_test" || cfg.PostHogHost != "https://eu.i.posthog.com" {
+		t.Errorf("got token %q host %q", cfg.PostHogProjectToken, cfg.PostHogHost)
+	}
+}
+
+func TestValidateConfig_PostHogTokenNeedsHost(t *testing.T) {
+	// The host picks the data region (US or EU), so it is never guessed.
+	cfg := Config{Port: 8080, DB: dbConfigFull(), PostHogProjectToken: "phc_test"}
+	err := validateConfig(cfg, discardLogger())
+	var cfgErr *ConfigError
+	if !errors.As(err, &cfgErr) || len(cfgErr.Issues) != 1 || !contains(cfgErr.Issues[0], "POSTHOG_HOST") {
+		t.Fatalf("expected one POSTHOG_HOST issue, got %v", err)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // jitteredBackoff
 // ---------------------------------------------------------------------------

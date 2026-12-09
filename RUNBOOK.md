@@ -64,6 +64,7 @@ Production accounts required:
 | `CORS_ALLOWED_ORIGINS` | Yes | Comma-separated list, e.g. `https://app.example.com` |
 | `TRUSTED_PROXIES` | No | IPs/CIDRs allowed to report the client IP. Default (private networks) suits most platforms; behind Cloudflare or another public CDN, list its ranges; `none` trusts no proxy |
 | `SENTRY_DSN` | No | Sentry DSN — omit to disable |
+| `POSTHOG_PROJECT_TOKEN` / `POSTHOG_HOST` | No | PostHog server-side product events; the host is required with the token (`backend/docs/analytics.md`) |
 | `RATE_LIMIT_RPS` | No | Requests/sec per IP (default: disabled) |
 | `MAILJET_API_KEY` | No | Mailjet API key — omit to disable email |
 | `R2_ACCOUNT_ID` | No | Cloudflare R2 account ID — omit to disable storage |

@@ -119,6 +119,50 @@ func TestDeleteMeHandler_Success(t *testing.T) {
 	}
 }
 
+// recordingAnalytics is a usecase.Analytics that keeps what was captured.
+type recordingAnalytics struct {
+	events []capturedEvent
+}
+
+type capturedEvent struct {
+	distinctID, event string
+	props             map[string]any
+}
+
+func (r *recordingAnalytics) Capture(distinctID, event string, props map[string]any) {
+	r.events = append(r.events, capturedEvent{distinctID, event, props})
+}
+
+func TestDeleteMeHandler_CapturesAccountDeletedAnonymously(t *testing.T) {
+	analytics := &recordingAnalytics{}
+	h := (&Handler{userRepo: &mockUserRepo{}}).WithAnalytics(analytics)
+	r := newMeRouter(h)
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, "/api/v1/me", nil))
+
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d", w.Code)
+	}
+	if len(analytics.events) != 1 || analytics.events[0].event != "account_deleted" {
+		t.Fatalf("captured %+v, want one account_deleted", analytics.events)
+	}
+	// The account is gone: the event must not point back at the person.
+	if analytics.events[0].distinctID != "" {
+		t.Errorf("distinctID = %q, want anonymous", analytics.events[0].distinctID)
+	}
+}
+
+func TestDeleteMeHandler_NoAnalyticsConfigured(t *testing.T) {
+	// A Handler without WithAnalytics must still work (analytics off).
+	r := newMeRouter(&Handler{userRepo: &mockUserRepo{}})
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, "/api/v1/me", nil))
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d", w.Code)
+	}
+}
+
 func TestDeleteMeHandler_NoClaims(t *testing.T) {
 	h := &Handler{userRepo: &mockUserRepo{}}
 	r := gin.New()
