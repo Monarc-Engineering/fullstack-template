@@ -1,6 +1,7 @@
 // Runs in the browser before the app starts (Next's instrumentation-client
 // convention). Replaces sentry.client.config.ts, which Turbopack never loads.
 import * as Sentry from '@sentry/nextjs'
+import { initAnalytics } from '@/lib/analytics'
 import { baseSentryOptions } from '@/lib/sentry'
 
 // Errors, tracing and logs (lib/sentry.ts), plus Session Replay. Replay keeps
@@ -20,6 +21,9 @@ Sentry.init({
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0,
 })
+
+// Product analytics, when configured (lib/analytics.ts).
+initAnalytics()
 
 // Traces page changes made by the App Router.
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart

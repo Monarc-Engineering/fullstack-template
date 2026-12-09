@@ -81,6 +81,7 @@ Production accounts required:
 | `BACKEND_URL` | Yes | Go backend URL (server-side only) |
 | `NEXT_PUBLIC_BACKEND_URL` | Yes | Go backend URL (client-side) |
 | `NEXT_PUBLIC_SENTRY_DSN` | No | Sentry DSN |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` / `NEXT_PUBLIC_POSTHOG_HOST` | No | PostHog product analytics — production only; both unset turns it off (`web/docs/analytics.md`) |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | No | `staging` on the staging deployment; defaults to the platform's environment |
 | `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` | No | Build-time only: upload source maps so stack traces show your code |
 

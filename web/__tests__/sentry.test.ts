@@ -11,6 +11,8 @@ vi.mock('@sentry/nextjs', () => ({
   captureRouterTransitionStart: vi.fn(),
 }))
 
+vi.mock('@/lib/analytics', () => ({ initAnalytics: vi.fn() }))
+
 const init = vi.mocked(Sentry.init)
 
 /** The options of the one Sentry.init call the imported module made. */
@@ -112,6 +114,12 @@ describe('instrumentation-client.ts', () => {
   it("keeps Session Replay's privacy defaults (all text masked, all media blocked)", async () => {
     await import('../instrumentation-client')
     expect(Sentry.replayIntegration).toHaveBeenCalledWith()
+  })
+
+  it('starts product analytics too', async () => {
+    const { initAnalytics } = await import('@/lib/analytics')
+    await import('../instrumentation-client')
+    expect(initAnalytics).toHaveBeenCalledTimes(1)
   })
 
   it('traces client-side navigations', async () => {

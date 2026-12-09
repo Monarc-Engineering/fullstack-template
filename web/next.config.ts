@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs";
+import { posthogRewrites } from "./lib/analytics";
 
 type SentryBuildOptions = NonNullable<Parameters<typeof withSentryConfig>[1]>;
 
@@ -11,6 +12,13 @@ const nextConfig: NextConfig = {
         hostname: "lh3.googleusercontent.com",
       },
     ],
+  },
+  // PostHog's API paths end in a slash; redirecting them would break ingestion.
+  skipTrailingSlashRedirect: true,
+  // Analytics go through this site's /ingest (lib/analytics.ts), so ad
+  // blockers that block posthog.com don't drop them.
+  async rewrites() {
+    return posthogRewrites(process.env.NEXT_PUBLIC_POSTHOG_HOST);
   },
 };
 

@@ -1,6 +1,7 @@
 allowBuilds:
   '@firebase/util': false
   '@sentry/cli': false
+  core-js: false # postinstall only prints a funding message (via posthog-js)
   protobufjs: false
   sharp: false
   unrs-resolver: false
