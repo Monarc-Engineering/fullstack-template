@@ -129,47 +129,70 @@ func TestGeoFromRequest_PrivateIPSkipped(t *testing.T) {
 	}
 }
 
-func TestRealIP_XForwardedFor(t *testing.T) {
-	req := httptest.NewRequest("GET", "/", nil)
-	req.Header.Set("X-Forwarded-For", "1.2.3.4, 10.0.0.1")
-	req.RemoteAddr = "10.0.0.1:9999"
+// recordingLocator remembers which IP it was asked to look up.
+type recordingLocator struct{ ip string }
 
-	got := middleware.RealIP(req)
+func (l *recordingLocator) Lookup(_ context.Context, ip string) (*domain.GeoLocation, error) {
+	l.ip = ip
+	return &domain.GeoLocation{IP: ip}, nil
+}
+
+// lookedUpIP sends one request through GeoFromRequest on a router that trusts
+// the private-network proxies, as RegisterRoutes does by default, and returns
+// the IP the middleware geolocated.
+func lookedUpIP(t *testing.T, remoteAddr string, headers map[string]string) string {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	locator := &recordingLocator{}
+	r := gin.New()
+	if err := r.SetTrustedProxies(middleware.PrivateNetworks); err != nil {
+		t.Fatal(err)
+	}
+	r.Use(middleware.GeoFromRequest(locator))
+	r.GET("/", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+	req := httptest.NewRequest("GET", "/", nil)
+	req.RemoteAddr = remoteAddr
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	r.ServeHTTP(httptest.NewRecorder(), req)
+	return locator.ip
+}
+
+func TestGeoFromRequest_ClientBehindTrustedProxy(t *testing.T) {
+	got := lookedUpIP(t, "10.0.0.1:9999", map[string]string{"X-Forwarded-For": "1.2.3.4"})
 	if got != "1.2.3.4" {
-		t.Errorf("RealIP: got %q, want %q", got, "1.2.3.4")
+		t.Errorf("looked up %q, want 1.2.3.4", got)
 	}
 }
 
-func TestRealIP_XRealIP(t *testing.T) {
-	req := httptest.NewRequest("GET", "/", nil)
-	req.Header.Set("X-Real-IP", "5.6.7.8")
-	req.RemoteAddr = "10.0.0.1:9999"
+func TestGeoFromRequest_IgnoresClientSuppliedForwardedFor(t *testing.T) {
+	// The client sent "X-Forwarded-For: 6.6.6.6"; the proxy appended the real
+	// address. The leftmost entry is the client's claim, not its address.
+	got := lookedUpIP(t, "10.0.0.1:9999", map[string]string{"X-Forwarded-For": "6.6.6.6, 1.2.3.4"})
+	if got != "1.2.3.4" {
+		t.Errorf("looked up %q, want 1.2.3.4 (the address the proxy saw)", got)
+	}
+}
 
-	got := middleware.RealIP(req)
+func TestGeoFromRequest_XRealIPFromTrustedProxy(t *testing.T) {
+	got := lookedUpIP(t, "10.0.0.1:9999", map[string]string{"X-Real-IP": "5.6.7.8"})
 	if got != "5.6.7.8" {
-		t.Errorf("RealIP: got %q, want %q", got, "5.6.7.8")
+		t.Errorf("looked up %q, want 5.6.7.8", got)
 	}
 }
 
-func TestRealIP_RemoteAddr(t *testing.T) {
-	req := httptest.NewRequest("GET", "/", nil)
-	req.RemoteAddr = "9.10.11.12:4567"
-
-	got := middleware.RealIP(req)
+func TestGeoFromRequest_RemoteAddrWithoutProxy(t *testing.T) {
+	got := lookedUpIP(t, "9.10.11.12:4567", nil)
 	if got != "9.10.11.12" {
-		t.Errorf("RealIP: got %q, want %q", got, "9.10.11.12")
+		t.Errorf("looked up %q, want 9.10.11.12", got)
 	}
 }
 
-func TestRealIP_XForwardedFor_IgnoredFromPublicAddr(t *testing.T) {
-	// A direct client with a public RemoteAddr must not be able to spoof
-	// the originating IP via X-Forwarded-For.
-	req := httptest.NewRequest("GET", "/", nil)
-	req.Header.Set("X-Forwarded-For", "evil.spoofed.ip, 1.2.3.4")
-	req.RemoteAddr = "5.6.7.8:1234" // public IP — not a trusted proxy
-
-	got := middleware.RealIP(req)
+func TestGeoFromRequest_ForwardedForIgnoredFromPublicPeer(t *testing.T) {
+	got := lookedUpIP(t, "5.6.7.8:1234", map[string]string{"X-Forwarded-For": "1.2.3.4"})
 	if got != "5.6.7.8" {
-		t.Errorf("RealIP: got %q, want RemoteAddr %q (XFF should be ignored)", got, "5.6.7.8")
+		t.Errorf("looked up %q, want the peer 5.6.7.8 (X-Forwarded-For should be ignored)", got)
 	}
 }

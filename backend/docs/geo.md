@@ -1,12 +1,13 @@
 ---
 topic: geo
-last_verified: 2026-06-23
+last_verified: 2026-12-09
 sources:
   - backend/internal/domain/geolocation.go
   - backend/internal/usecase/geolocation.go
   - backend/internal/infrastructure/ipgeo/ipapi_client.go
   - backend/internal/transport/middleware/geo.go
   - backend/internal/bootstrap/bootstrap.go
+  - backend/internal/transport/handlers/routes.go
 ---
 
 # IP Geolocation
@@ -79,18 +80,9 @@ func GeoFromRequest(locator usecase.GeoLocator) gin.HandlerFunc
 
 Best-effort: if `locator.Lookup` returns any error (private IP, rate-limit, network error), the middleware calls `c.Next()` without storing anything. Handlers must nil-check before reading the key.
 
-## RealIP helper
+## Which IP is looked up
 
-```go
-func RealIP(r *http.Request) string
-```
-
-Precedence order:
-1. `X-Forwarded-For` header — takes the first (leftmost) comma-separated address.
-2. `X-Real-IP` header.
-3. `r.RemoteAddr` — `net.SplitHostPort` strips the port; falls back to the raw string on parse error.
-
-`RealIP` is exported so tests and other packages can call it directly.
+The middleware geolocates `c.ClientIP()` — the same address the rate limiter and request logger use. Forwarding headers (`X-Forwarded-For`, `X-Real-IP`) count only when the TCP peer is one of the engine's trusted proxies (`TRUSTED_PROXIES`, default private networks); Gin walks `X-Forwarded-For` from the right, so a client-supplied entry at the left is never taken as its address. See [middleware.md](middleware.md#client-ip-and-trusted-proxies).
 
 ## Reading geo data in a handler
 

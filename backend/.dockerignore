@@ -1,0 +1,18 @@
+# Keep the build context to what `go build` needs — and keep secrets out.
+.env
+.env.*
+!.env.example
+tmp/
+bin/
+*.test
+*.out
+coverage*
+.air.toml
+.golangci.yml
+docker-compose.yml
+Dockerfile
+.dockerignore
+grafana/
+prometheus.yml
+*.md
+docs/*.md

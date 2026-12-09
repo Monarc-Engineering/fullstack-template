@@ -117,6 +117,7 @@ fullstack-template/
 ├── .github/
 │   └── workflows/
 │       ├── backend-ci.yml / web-ci.yml / mobile-ci.yml  # Per-layer CI on PRs
+│       ├── backend-image.yml          # Builds and smoke-tests the backend image on PRs; publishes it to GHCR from `staging`/`production`
 │       ├── labeler.yml                # Auto-labels PRs by changed path
 │       └── sync-staging.yml           # Auto-syncs `staging` to `main` on every merge
 ├── scripts/
@@ -187,7 +188,7 @@ Key backend variables (`backend/.env.example` has the full list):
 |---|---|---|
 | `PORT` | Yes | HTTP server port (default `8080`) |
 | `ENV` | Yes | `local` / `staging` / `production` |
-| `BLUEPRINT_DB_*` | Yes | PostgreSQL connection (host, port, db, user, password, sslmode) |
+| `DATABASE_URL` or `BLUEPRINT_DB_*` | Yes | PostgreSQL connection: one URL (`DATABASE_URL`, wins when set) or the separate host, port, db, user, password and sslmode fields |
 | `FIREBASE_PROJECT_ID` | Yes | Firebase project ID |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Service account key (single-line JSON) |
 | `CORS_ALLOWED_ORIGINS` | Yes | Comma-separated allowed origins |
@@ -254,6 +255,8 @@ make deploy-prod   # rebase the `production` branch onto `main` and force-push (
 ```
 
 `staging` syncs to `main` automatically on every merge via `.github/workflows/sync-staging.yml` — no manual step needed. `production` only advances when you run `make deploy-prod`.
+
+The backend ships as one image (`backend/Dockerfile`) that any container host can run: `/api` serves, `/migrate up` runs as the platform's pre-deploy step. [RUNBOOK.md](RUNBOOK.md#platform-recipes) has recipes for Railway, Render, Fly.io, Cloud Run, a VPS with Docker Compose and Kubernetes, with starter configs in `deploy/examples/`.
 
 See [RUNBOOK.md](RUNBOOK.md#triggering-a-deploy) for the full deploy workflow, prerequisites, and platform setup.
 

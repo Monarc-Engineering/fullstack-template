@@ -9,9 +9,12 @@ import (
 	_ "github.com/joho/godotenv/autoload"
 	"github.com/pressly/goose/v3"
 
+	"backend/internal/infrastructure/database/migrations"
 	"backend/internal/infrastructure/database/postgres"
 )
 
+// migrationsDir is where `create` writes new files, relative to backend/.
+// Every other command reads the copies embedded in this binary.
 const migrationsDir = "internal/infrastructure/database/migrations"
 
 func main() {
@@ -38,23 +41,15 @@ func main() {
 		return
 	}
 
-	cfg := postgres.DBConfig{
-		Host:     os.Getenv("BLUEPRINT_DB_HOST"),
-		Port:     os.Getenv("BLUEPRINT_DB_PORT"),
-		Database: os.Getenv("BLUEPRINT_DB_DATABASE"),
-		Username: os.Getenv("BLUEPRINT_DB_USERNAME"),
-		Password: os.Getenv("BLUEPRINT_DB_PASSWORD"),
-		Schema:   os.Getenv("BLUEPRINT_DB_SCHEMA"),
-		SSLMode:  os.Getenv("BLUEPRINT_DB_SSLMODE"),
-	}
-
-	db, err := postgres.NewPostgresDB(cfg)
+	// Same settings as the API: DATABASE_URL, or the BLUEPRINT_DB_* fields.
+	db, err := postgres.NewPostgresDB(postgres.ConfigFromEnv(os.Getenv))
 	if err != nil {
 		log.Fatalf("migrate: database: %v", err)
 	}
 	defer db.Close()
 
-	if err := goose.RunContext(context.Background(), command, db, migrationsDir, args...); err != nil {
+	goose.SetBaseFS(migrations.FS)
+	if err := goose.RunContext(context.Background(), command, db, ".", args...); err != nil {
 		log.Fatalf("migrate %s: %v", command, err)
 	}
 }

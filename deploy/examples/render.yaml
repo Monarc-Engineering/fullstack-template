@@ -1,0 +1,27 @@
+# Render Blueprint for the backend. Copy to the repository root as render.yaml,
+# then New → Blueprint in the Render dashboard. See RUNBOOK.md → Render.
+services:
+  - type: web
+    name: backend
+    runtime: docker
+    branch: production            # deploy from the branch `make deploy-prod` advances
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    buildFilter:
+      paths:
+        - backend/**
+    healthCheckPath: /health
+    preDeployCommand: /migrate up # pre-deploy commands need a paid instance type
+    envVars:
+      - key: ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: backend-db
+          property: connectionString
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false               # prompted for in the dashboard; never committed
+
+databases:
+  - name: backend-db
+    postgresMajorVersion: "16"
