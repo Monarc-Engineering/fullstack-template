@@ -120,7 +120,7 @@ export const trpc = createTRPCReact<AppRouter>()
 export function TRPCProvider({ children }: { children: React.ReactNode })
 ```
 
-Creates a `QueryClient` and a `trpc` HTTP batch link client, both memoized in `useState`. Wraps children with `trpc.Provider` and `QueryClientProvider`. This is a `'use client'` component.
+Creates a `QueryClient` and a `trpc` client with `httpBatchStreamLink`, both memoized in `useState`. Queries made together go in one request, but each answer streams back as soon as it is ready, so a page doesn't wait for its slowest query. Because the response is streamed, a procedure can't set headers or cookies — do that in a Server Action. Wraps children with `trpc.Provider` and `QueryClientProvider`. This is a `'use client'` component.
 
 ## Server-side caller (`lib/trpc/server.ts`)
 
