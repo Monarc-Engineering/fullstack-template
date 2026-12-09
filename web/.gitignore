@@ -17,6 +17,12 @@
 /.next/
 /out/
 
+# playwright (pnpm test:e2e)
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
 # production
 /build
 
