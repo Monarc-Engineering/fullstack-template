@@ -64,6 +64,7 @@ func (h *Handler) RegisterRoutes(rps float64, burst int, sentryOpts middleware.S
 
 	r.GET("/", h.HelloWorldHandler)
 	r.GET("/health", h.HealthHandler)
+	r.GET("/livez", h.LivezHandler)
 	r.GET("/ws", h.WsHandler)
 
 	// In staging/production, restrict /metrics to loopback and RFC 1918 addresses

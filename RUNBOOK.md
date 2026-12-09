@@ -246,7 +246,7 @@ The template does not pick a host. Whatever runs the backend needs the same five
 | **Image** | Build `backend/Dockerfile` (context `backend/`), or pull `ghcr.io/<owner>/<repo>/backend:<branch \| sha-…>` — see [Triggering a deploy](#triggering-a-deploy) |
 | **Start command** | `/api` (the image default). Listens on `$PORT`, default `8080` |
 | **Pre-deploy command** | `/migrate up`, run inside the platform's network with the API's env, before the new version takes traffic. A failure must stop the deploy |
-| **Health check** | `GET /health` — `200` when the database answers, `503` when it doesn't |
+| **Health checks** | Readiness / deploy check: `GET /health` — `200` when the database answers, `503` when it doesn't. Liveness (restart) check, where the platform has one: `GET /livez` — `200` whenever the process answers, so a database outage doesn't restart every instance |
 | **Env** | `DATABASE_URL` (or `BLUEPRINT_DB_*`), `ENV=staging\|production`, `CORS_ALLOWED_ORIGINS`, plus the optional services you use — see [Environment variables](#environment-variables). Behind a CDN with public addresses, set `TRUSTED_PROXIES` |
 
 The process stops gracefully on `SIGTERM` (5 s to finish in-flight requests), which every platform below sends before stopping a container.
@@ -352,7 +352,7 @@ To deploy a new version: `docker compose -f docker-compose.prod.yml pull && dock
 
 #### Kubernetes and anything else
 
-Run the image's `/migrate up` as a Job (or an init step of your release tooling) before rolling out a Deployment that runs `/api` with a readiness probe on `/health`. Set `terminationGracePeriodSeconds` to at least 5 seconds.
+Run the image's `/migrate up` as a Job (or an init step of your release tooling) before rolling out a Deployment that runs `/api` with a readiness probe on `/health` and a liveness probe on `/livez`. Set `terminationGracePeriodSeconds` to at least 5 seconds.
 
 ---
 

@@ -5,11 +5,13 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 
 	"backend/internal/domain"
+	"backend/internal/transport/middleware"
 )
 
 func init() {
@@ -65,5 +67,28 @@ func TestHealthHandler_ServiceUnavailable(t *testing.T) {
 
 	if rr.Code != http.StatusServiceUnavailable {
 		t.Errorf("expected status 503, got %d", rr.Code)
+	}
+}
+
+// /livez answers whether the process is up, never whether its dependencies
+// are: a platform that restarts on failed liveness checks must not restart
+// every instance during a short database outage.
+func TestLivez_IsUpEvenWhenTheDatabaseIsDown(t *testing.T) {
+	h := &Handler{healthUC: &mockHealthUC{err: errors.New("database down")}}
+	r := h.RegisterRoutes(0, 0, middleware.SentryOptions{}, []string{"http://localhost:3000"})
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/livez", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("/livez = %d, want 200", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), `"status":"alive"`) {
+		t.Errorf("body = %s", w.Body.String())
+	}
+
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if w.Code != http.StatusServiceUnavailable {
+		t.Errorf("/health = %d, want 503 (readiness still reports the database)", w.Code)
 	}
 }
