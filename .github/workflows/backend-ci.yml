@@ -23,7 +23,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.26"
+          # The version go.mod asks for, so CI never drifts from the module.
+          go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
       - name: Install dependencies
@@ -33,6 +34,15 @@ jobs:
         run: |
           make swagger
           git diff --exit-code docs/swagger/
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt -w:"
+            echo "$unformatted"
+            exit 1
+          fi
 
       - name: Vet
         run: go vet ./...
