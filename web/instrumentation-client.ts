@@ -9,6 +9,13 @@ import { baseSentryOptions } from '@/lib/sentry'
 Sentry.init({
   ...baseSentryOptions(),
   integrations: [Sentry.replayIntegration()],
+  // Carry traces on to the Go API, so a page's API calls join its trace.
+  // The API's CORS policy allows the sentry-trace and baggage headers.
+  tracePropagationTargets: [
+    'localhost',
+    /^\//,
+    ...(process.env.NEXT_PUBLIC_BACKEND_URL ? [process.env.NEXT_PUBLIC_BACKEND_URL] : []),
+  ],
   // Record one session in ten, and every session that hits an error.
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0,

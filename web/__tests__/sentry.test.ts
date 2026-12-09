@@ -103,6 +103,12 @@ describe('instrumentation-client.ts', () => {
     })
   })
 
+  it('carries traces on to the Go API', async () => {
+    vi.stubEnv('NEXT_PUBLIC_BACKEND_URL', 'https://api.example.com')
+    await import('../instrumentation-client')
+    expect(initOptions().tracePropagationTargets).toEqual(['localhost', /^\//, 'https://api.example.com'])
+  })
+
   it("keeps Session Replay's privacy defaults (all text masked, all media blocked)", async () => {
     await import('../instrumentation-client')
     expect(Sentry.replayIntegration).toHaveBeenCalledWith()

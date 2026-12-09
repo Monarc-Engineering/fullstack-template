@@ -27,6 +27,7 @@ With `SENTRY_DSN` set:
 - **Handler panics**, as error events with a stack trace that reaches the code that panicked.
 - **Request traces** (transactions named `GET /health` etc.): every request locally, 10% in `staging` and `production` (`TracesSampleRate(env)`). A request that panics is recorded with status `internal_error`, not Gin's default 200.
 - Every event carries `environment` (the app's `ENV`) and `release` (`SENTRY_RELEASE`).
+- **Traces that start in the browser**: the web app sends `sentry-trace` and `baggage` with its API calls (`tracePropagationTargets`), and `sentrygin` continues that trace, so a page and the API calls it makes show as one trace. The CORS policy in `RegisterRoutes` allows both headers.
 - **Warnings and errors logged with `slog`**, as Sentry Logs linked to the request's trace (see [Logs](#logs)).
 - **No personal data**: `SendDefaultPII` stays off, so client IPs, cookies and request bodies are not attached.
 

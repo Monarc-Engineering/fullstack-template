@@ -55,9 +55,10 @@ func (h *Handler) RegisterRoutes(rps float64, burst int, sentryOpts middleware.S
 	r.Use(middleware.RateLimit(rps, burst))
 
 	r.Use(cors.New(cors.Config{
-		AllowOrigins:     allowedOrigins,
-		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
-		AllowHeaders:     []string{"Accept", "Authorization", "Content-Type"},
+		AllowOrigins: allowedOrigins,
+		AllowMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
+		// sentry-trace and baggage carry the web app's Sentry trace into the API.
+		AllowHeaders:     []string{"Accept", "Authorization", "Content-Type", "sentry-trace", "baggage"},
 		AllowCredentials: true,
 	}))
 

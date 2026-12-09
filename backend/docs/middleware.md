@@ -176,6 +176,10 @@ if !ok || geo == nil {
 
 The IP looked up is `c.ClientIP()`, so it follows `TRUSTED_PROXIES` like the rate limiter (see [Client IP and trusted proxies](#client-ip-and-trusted-proxies)).
 
+## CORS
+
+`cors.New` in `RegisterRoutes` allows the origins from `CORS_ALLOWED_ORIGINS`, credentials, and the request headers `Accept`, `Authorization`, `Content-Type`, `sentry-trace` and `baggage` (the last two carry the web app's Sentry trace into the API — see [observability](observability.md)). A browser call that sends any other custom header fails its preflight until the header is added here.
+
 ## Adding new middleware
 
 1. Create `internal/transport/middleware/<name>.go` with a function returning `gin.HandlerFunc`.

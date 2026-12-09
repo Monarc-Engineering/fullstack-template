@@ -44,6 +44,8 @@ There is no `sentry.client.config.ts`: Turbopack never loads it. An earlier vers
 | `enableLogs` | `true` |
 | `beforeSend` | `scrubPrivateHeaders` — drops `x-forwarded-for`, `x-real-ip`, `forwarded`, Vercel/Cloudflare client-IP headers and `cookie` from the event's request |
 
+The browser init also sets `tracePropagationTargets` to `localhost`, same-origin paths and `NEXT_PUBLIC_BACKEND_URL`, so API calls carry `sentry-trace`/`baggage` and the Go API continues the trace. The API's CORS policy allows those two headers; a host outside these targets never receives them.
+
 `sendDefaultPii` is left at its default (off). Session Replay keeps its privacy defaults: all text masked, all media blocked. It records 10% of sessions and every session with an error.
 
 ## Environment variables
