@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math"
 	"math/rand/v2"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -215,16 +216,6 @@ func loadConfig() Config {
 		port = 8080
 	}
 
-	schema := os.Getenv("BLUEPRINT_DB_SCHEMA")
-	if schema == "" {
-		schema = "public"
-	}
-
-	sslMode := os.Getenv("BLUEPRINT_DB_SSLMODE")
-	if sslMode == "" {
-		sslMode = "disable"
-	}
-
 	rps, _ := strconv.ParseFloat(os.Getenv("RATE_LIMIT_RPS"), 64)
 	burst, _ := strconv.Atoi(os.Getenv("RATE_LIMIT_BURST"))
 	if burst == 0 && rps > 0 {
@@ -259,15 +250,7 @@ func loadConfig() Config {
 		R2PublicURL:                os.Getenv("R2_PUBLIC_URL"),
 		IPAPIKey:                   os.Getenv("IPAPI_KEY"),
 		CORSAllowedOrigins:         corsOrigins,
-		DB: postgres.DBConfig{
-			Host:     os.Getenv("BLUEPRINT_DB_HOST"),
-			Port:     os.Getenv("BLUEPRINT_DB_PORT"),
-			Database: os.Getenv("BLUEPRINT_DB_DATABASE"),
-			Username: os.Getenv("BLUEPRINT_DB_USERNAME"),
-			Password: os.Getenv("BLUEPRINT_DB_PASSWORD"),
-			Schema:   schema,
-			SSLMode:  sslMode,
-		},
+		DB:                         postgres.ConfigFromEnv(os.Getenv),
 	}
 }
 
@@ -282,11 +265,18 @@ func validateConfig(cfg Config, log *slog.Logger) error {
 		}
 	}
 
-	requireNonEmpty("BLUEPRINT_DB_HOST", cfg.DB.Host)
-	requireNonEmpty("BLUEPRINT_DB_PORT", cfg.DB.Port)
-	requireNonEmpty("BLUEPRINT_DB_DATABASE", cfg.DB.Database)
-	requireNonEmpty("BLUEPRINT_DB_USERNAME", cfg.DB.Username)
-	requireNonEmpty("BLUEPRINT_DB_PASSWORD", cfg.DB.Password)
+	if cfg.DB.URL != "" {
+		// Never echo the URL itself: it carries the password.
+		if u, err := url.Parse(cfg.DB.URL); err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Host == "" {
+			issues = append(issues, "DATABASE_URL must be a postgres:// or postgresql:// URL with a host")
+		}
+	} else {
+		requireNonEmpty("BLUEPRINT_DB_HOST", cfg.DB.Host)
+		requireNonEmpty("BLUEPRINT_DB_PORT", cfg.DB.Port)
+		requireNonEmpty("BLUEPRINT_DB_DATABASE", cfg.DB.Database)
+		requireNonEmpty("BLUEPRINT_DB_USERNAME", cfg.DB.Username)
+		requireNonEmpty("BLUEPRINT_DB_PASSWORD", cfg.DB.Password)
+	}
 
 	// Mailjet: if any credential is provided, the full set is required.
 	if cfg.MailjetAPIKey != "" || cfg.MailjetSecretKey != "" || cfg.FromEmail != "" {

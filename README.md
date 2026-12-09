@@ -187,7 +187,7 @@ Key backend variables (`backend/.env.example` has the full list):
 |---|---|---|
 | `PORT` | Yes | HTTP server port (default `8080`) |
 | `ENV` | Yes | `local` / `staging` / `production` |
-| `BLUEPRINT_DB_*` | Yes | PostgreSQL connection (host, port, db, user, password, sslmode) |
+| `DATABASE_URL` or `BLUEPRINT_DB_*` | Yes | PostgreSQL connection: one URL (`DATABASE_URL`, wins when set) or the separate host, port, db, user, password and sslmode fields |
 | `FIREBASE_PROJECT_ID` | Yes | Firebase project ID |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Service account key (single-line JSON) |
 | `CORS_ALLOWED_ORIGINS` | Yes | Comma-separated allowed origins |

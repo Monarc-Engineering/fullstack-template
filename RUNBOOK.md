@@ -51,12 +51,13 @@ Production accounts required:
 |---|---|---|
 | `PORT` | Yes | HTTP server port (default `8080`) |
 | `ENV` | Yes | `local` / `staging` / `production` |
-| `BLUEPRINT_DB_HOST` | Yes | PostgreSQL host |
-| `BLUEPRINT_DB_PORT` | Yes | PostgreSQL port (default `5432`) |
-| `BLUEPRINT_DB_DATABASE` | Yes | Database name |
-| `BLUEPRINT_DB_USERNAME` | Yes | Database user |
-| `BLUEPRINT_DB_PASSWORD` | Yes | Database password |
-| `BLUEPRINT_DB_SSLMODE` | Yes | `disable` (local) / `require` (production) |
+| `DATABASE_URL` | One of | Full PostgreSQL URL — most platforms inject it. Replaces the five `BLUEPRINT_DB_*` connection fields when set |
+| `BLUEPRINT_DB_HOST` | One of | PostgreSQL host |
+| `BLUEPRINT_DB_PORT` | One of | PostgreSQL port (default `5432`) |
+| `BLUEPRINT_DB_DATABASE` | One of | Database name |
+| `BLUEPRINT_DB_USERNAME` | One of | Database user |
+| `BLUEPRINT_DB_PASSWORD` | One of | Database password |
+| `BLUEPRINT_DB_SSLMODE` | No | `disable` (local default) / `require` (production). With `DATABASE_URL`, only fills in an `sslmode` the URL lacks |
 | `FIREBASE_PROJECT_ID` | Yes | Firebase project ID |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Service account key (single-line JSON) |
 | `REDIS_URL` | No | Redis connection URL — omit to disable cache/queues |
@@ -107,7 +108,9 @@ supabase init && supabase start   # local reference
 ### 3. Apply database migrations
 
 ```bash
-# Point to production DB
+# Point to production DB — either one URL…
+export DATABASE_URL='postgres://<prod-user>:<prod-password>@<prod-host>:5432/<prod-db>?sslmode=require'
+# …or the separate fields:
 export BLUEPRINT_DB_HOST=<prod-host>
 export BLUEPRINT_DB_USERNAME=<prod-user>
 export BLUEPRINT_DB_PASSWORD=<prod-password>

@@ -38,17 +38,8 @@ func main() {
 		return
 	}
 
-	cfg := postgres.DBConfig{
-		Host:     os.Getenv("BLUEPRINT_DB_HOST"),
-		Port:     os.Getenv("BLUEPRINT_DB_PORT"),
-		Database: os.Getenv("BLUEPRINT_DB_DATABASE"),
-		Username: os.Getenv("BLUEPRINT_DB_USERNAME"),
-		Password: os.Getenv("BLUEPRINT_DB_PASSWORD"),
-		Schema:   os.Getenv("BLUEPRINT_DB_SCHEMA"),
-		SSLMode:  os.Getenv("BLUEPRINT_DB_SSLMODE"),
-	}
-
-	db, err := postgres.NewPostgresDB(cfg)
+	// Same settings as the API: DATABASE_URL, or the BLUEPRINT_DB_* fields.
+	db, err := postgres.NewPostgresDB(postgres.ConfigFromEnv(os.Getenv))
 	if err != nil {
 		log.Fatalf("migrate: database: %v", err)
 	}

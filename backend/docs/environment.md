@@ -1,6 +1,6 @@
 ---
 topic: environment
-last_verified: 2026-06-25
+last_verified: 2026-12-09
 sources:
   - .env
   - .env.example
@@ -26,13 +26,14 @@ This runs on package init before any env var is read — no explicit `godotenv.L
 |---|---|---|---|
 | `PORT` | `bootstrap.go` | `8080` | HTTP server listen port |
 | `ENV` | `bootstrap.go` | — | Environment name (`local`, `production`) |
-| `BLUEPRINT_DB_HOST` | `bootstrap.go` | — | Postgres host (**required**) |
-| `BLUEPRINT_DB_PORT` | `bootstrap.go` | — | Postgres port (**required**) |
-| `BLUEPRINT_DB_DATABASE` | `bootstrap.go` | — | Database name (**required**) |
-| `BLUEPRINT_DB_USERNAME` | `bootstrap.go` | — | Postgres username (**required**) |
-| `BLUEPRINT_DB_PASSWORD` | `bootstrap.go` | — | Postgres password (**required**) |
-| `BLUEPRINT_DB_SCHEMA` | `bootstrap.go` | `public` | Postgres search_path schema |
-| `BLUEPRINT_DB_SSLMODE` | `bootstrap.go` | `disable` | Postgres SSL mode (`disable`, `require`, `verify-full`) |
+| `DATABASE_URL` | `postgres/db.go` (`ConfigFromEnv`) | — | Full Postgres URL, e.g. `postgres://user:pass@host:5432/db?sslmode=require`. Most hosting platforms inject this. When set it replaces the five `BLUEPRINT_DB_*` connection fields below, for both the API and `cmd/migrate`. Must use the `postgres://` or `postgresql://` scheme and name a host. |
+| `BLUEPRINT_DB_HOST` | `postgres/db.go` (`ConfigFromEnv`) | — | Postgres host (**required** unless `DATABASE_URL` is set) |
+| `BLUEPRINT_DB_PORT` | `postgres/db.go` (`ConfigFromEnv`) | — | Postgres port (**required** unless `DATABASE_URL` is set) |
+| `BLUEPRINT_DB_DATABASE` | `postgres/db.go` (`ConfigFromEnv`) | — | Database name (**required** unless `DATABASE_URL` is set) |
+| `BLUEPRINT_DB_USERNAME` | `postgres/db.go` (`ConfigFromEnv`) | — | Postgres username (**required** unless `DATABASE_URL` is set) |
+| `BLUEPRINT_DB_PASSWORD` | `postgres/db.go` (`ConfigFromEnv`) | — | Postgres password (**required** unless `DATABASE_URL` is set). Any characters are safe; credentials are URL-escaped. |
+| `BLUEPRINT_DB_SCHEMA` | `postgres/db.go` (`ConfigFromEnv`) | `public` | Postgres search_path schema. With `DATABASE_URL`, applied only when the URL has no `search_path`. |
+| `BLUEPRINT_DB_SSLMODE` | `postgres/db.go` (`ConfigFromEnv`) | `disable` (no default with `DATABASE_URL`) | Postgres SSL mode (`disable`, `require`, `verify-full`). With `DATABASE_URL`, applied only when the URL has no `sslmode`; if neither sets it, the driver's default (`prefer`) applies. |
 | `RATE_LIMIT_RPS` | `bootstrap.go` | `0` (disabled) | Max requests per second per IP. Set to `0` or omit to disable rate limiting. |
 | `RATE_LIMIT_BURST` | `bootstrap.go` | `int(RPS) * 5`, min 1 | Token-bucket burst capacity. Derived as `int(RPS)*5` when omitted; clamped to 1 so fractional RPS values never block all traffic. |
 | `FIREBASE_PROJECT_ID` | `bootstrap.go`, `pkg/firebase/admin.go` | — | Firebase project ID. When omitted the Firebase Admin client is not initialised and `FirebaseAuth` middleware is skipped (auth disabled). |

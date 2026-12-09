@@ -1,6 +1,6 @@
 ---
 topic: migrations
-last_verified: 2026-06-23
+last_verified: 2026-12-09
 sources:
   - cmd/migrate/main.go
   - internal/infrastructure/database/migrations/
@@ -11,7 +11,7 @@ sources:
 
 ## Tool
 goose v3 (`github.com/pressly/goose/v3`).
-Entry point: `cmd/migrate/main.go` — a thin wrapper that reuses `postgres.NewPostgresDB` and reads the same `BLUEPRINT_DB_*` env vars as the server. No separate goose binary installation needed.
+Entry point: `cmd/migrate/main.go` — a thin wrapper that reuses `postgres.NewPostgresDB` and reads the same database settings as the server through `postgres.ConfigFromEnv`: `DATABASE_URL` when set, otherwise the `BLUEPRINT_DB_*` vars. No separate goose binary installation needed.
 
 ## File location
 `backend/internal/infrastructure/database/migrations/` — SQL files only. Naming: `YYYYMMDDHHMMSS_<slug>.sql`, created automatically by `make migrate-create`.
@@ -86,7 +86,7 @@ Go migrations require the migration functions to be registered and compiled into
 Repository integration tests do **not** run goose migrations. Testcontainers starts a blank Postgres instance; tests create their own schema via `testDB.Exec(...)` in `TestMain` or per-test setup. This keeps tests independent of migration history and fast.
 
 ## Goose tracking table
-Goose creates `goose_db_version` in the schema set by `BLUEPRINT_DB_SCHEMA` (via `search_path` in the connection string). Never modify this table manually.
+Goose creates `goose_db_version` in the schema set by `BLUEPRINT_DB_SCHEMA`, or by `DATABASE_URL`'s own `search_path` (via `search_path` in the connection string). Never modify this table manually.
 
 ## Hard rules
 - No DDL inside Go code — `CREATE TABLE` belongs in a migration file, not in a repository method

@@ -189,6 +189,38 @@ func TestValidateConfig_MissingIndividualFields(t *testing.T) {
 	}
 }
 
+func TestLoadConfig_DatabaseURL(t *testing.T) {
+	const dsn = "postgres://u:p@db.example.com:5432/app?sslmode=require"
+	t.Setenv("DATABASE_URL", dsn)
+	cfg := loadConfig()
+	if cfg.DB.URL != dsn {
+		t.Errorf("expected DB.URL %q, got %q", dsn, cfg.DB.URL)
+	}
+}
+
+func TestValidateConfig_DatabaseURLReplacesFields(t *testing.T) {
+	cfg := Config{Port: 8080, DB: postgres.DBConfig{URL: "postgres://u:p@db.example.com:5432/app"}}
+	if err := validateConfig(cfg, discardLogger()); err != nil {
+		t.Errorf("DATABASE_URL alone should be valid, got: %v", err)
+	}
+}
+
+func TestValidateConfig_DatabaseURLInvalid(t *testing.T) {
+	for _, dsn := range []string{"mysql://u:p@db/app", "not a url", "postgres:///app"} {
+		t.Run(dsn, func(t *testing.T) {
+			cfg := Config{Port: 8080, DB: postgres.DBConfig{URL: dsn}}
+			err := validateConfig(cfg, discardLogger())
+			var cfgErr *ConfigError
+			if !errors.As(err, &cfgErr) {
+				t.Fatalf("expected *ConfigError, got %v", err)
+			}
+			if len(cfgErr.Issues) != 1 || !contains(cfgErr.Issues[0], "DATABASE_URL") {
+				t.Errorf("expected one DATABASE_URL issue, got %v", cfgErr.Issues)
+			}
+		})
+	}
+}
+
 // ---------------------------------------------------------------------------
 // jitteredBackoff
 // ---------------------------------------------------------------------------
