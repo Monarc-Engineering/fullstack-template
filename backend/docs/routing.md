@@ -123,6 +123,7 @@ func (h *Handler) RegisterRoutes(rps float64, burst int, sentryOpts middleware.S
 
     r.GET("/", h.HelloWorldHandler)
     r.GET("/health", h.HealthHandler)
+    r.GET("/livez", h.LivezHandler)
     r.GET("/ws", h.WsHandler)
 
     // /metrics restricted to loopback/RFC 1918 in staging/production.
@@ -210,7 +211,8 @@ Allowed methods: GET, POST, PUT, DELETE, OPTIONS, PATCH.
 | Method | Path | Auth | Handler | File |
 |---|---|---|---|---|
 | GET | `/` | none | `HelloWorldHandler` — returns `{"message": "Hello World"}` | `hello_handler.go` |
-| GET | `/health` | none | `HealthHandler` — returns `HealthStats`; 503 when DB is down | `health_handler.go` |
+| GET | `/health` | none | `HealthHandler` — readiness: returns `HealthStats`; 503 when DB is down | `health_handler.go` |
+| GET | `/livez` | none | `LivezHandler` — liveness: `{"status":"alive"}` whenever the process answers; never touches the DB | `health_handler.go` |
 | GET | `/ws` | `?token=` query param | `WsHandler` — upgrades to WebSocket; 401 when token missing/invalid | `ws_handler.go` |
 | GET | `/metrics` | `LocalNetworkOnly()` in release mode | Prometheus scrape endpoint; unrestricted in debug mode | `routes.go` |
 | GET | `/swagger/*any` | none | Swagger UI | `routes.go` |

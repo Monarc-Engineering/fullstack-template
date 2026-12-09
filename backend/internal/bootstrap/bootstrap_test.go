@@ -280,6 +280,32 @@ func TestLoadConfig_AdminEmails(t *testing.T) {
 	}
 }
 
+func TestLoadConfig_ShutdownTimeout(t *testing.T) {
+	t.Setenv("SHUTDOWN_TIMEOUT", "")
+	if got := loadConfig().ShutdownTimeout; got != 5*time.Second {
+		t.Errorf("default ShutdownTimeout = %v, want 5s", got)
+	}
+	t.Setenv("SHUTDOWN_TIMEOUT", "25s")
+	if got := loadConfig().ShutdownTimeout; got != 25*time.Second {
+		t.Errorf("ShutdownTimeout = %v, want 25s", got)
+	}
+}
+
+func TestValidateConfig_ShutdownTimeoutInvalid(t *testing.T) {
+	for _, raw := range []string{"soon", "-5s", "0s"} {
+		t.Run(raw, func(t *testing.T) {
+			t.Setenv("SHUTDOWN_TIMEOUT", raw)
+			cfg := loadConfig()
+			cfg.DB = dbConfigFull()
+			err := validateConfig(cfg, discardLogger())
+			var cfgErr *ConfigError
+			if !errors.As(err, &cfgErr) || len(cfgErr.Issues) != 1 || !contains(cfgErr.Issues[0], "SHUTDOWN_TIMEOUT") {
+				t.Fatalf("expected one SHUTDOWN_TIMEOUT issue, got %v", err)
+			}
+		})
+	}
+}
+
 // ---------------------------------------------------------------------------
 // jitteredBackoff
 // ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -24,6 +25,18 @@ type DBConfig struct {
 	SSLMode  string
 }
 
+// The pool. database/sql keeps only two idle connections by default, so each
+// page's burst of requests opened fresh (often TLS) connections to the
+// database — several round trips each — and threw them away after. These keep
+// a burst's worth warm (from Gigz). Recycling bounds how long a connection
+// lives, so a failover or a credential rotation is picked up.
+const (
+	MaxOpenConns    = 20
+	MaxIdleConns    = 20
+	ConnMaxIdleTime = 5 * time.Minute
+	ConnMaxLifetime = 30 * time.Minute
+)
+
 // NewPostgresDB opens a *sql.DB connection using the provided config.
 // The caller is responsible for calling db.Close() on shutdown.
 func NewPostgresDB(cfg DBConfig) (*sql.DB, error) {
@@ -31,6 +44,10 @@ func NewPostgresDB(cfg DBConfig) (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("postgres: open: %w", err)
 	}
+	db.SetMaxOpenConns(MaxOpenConns)
+	db.SetMaxIdleConns(MaxIdleConns)
+	db.SetConnMaxIdleTime(ConnMaxIdleTime)
+	db.SetConnMaxLifetime(ConnMaxLifetime)
 	return db, nil
 }
 

@@ -30,6 +30,13 @@ The SQL files are compiled into the binary (`migrations.FS`, `//go:embed *.sql` 
 | `make migrate-down-to version=N` | Roll back to a specific version number |
 | `make migrate-reset` | Roll back all migrations to version 0 |
 | `make migrate-version` | Print the current schema version |
+| `make seed` | Fill the local database with demo data (`cmd/seed`, `internal/seed`); run after `migrate-up` |
+
+## Seeding
+
+`make seed` runs `cmd/seed`, which upserts demo data through the same repositories the API uses (`internal/seed.Run`). Every step is idempotent — keyed on stable ids (`seed-*` Firebase UIDs) — so it can run any time and only updates the same rows. It refuses `ENV=staging` or `ENV=production`.
+
+Extend `seed.Run` as the schema grows, and keep new steps idempotent. `internal/seed/seed_test.go` starts Postgres, applies the real migrations from `migrations.FS`, and runs the seed twice — so a migration that breaks the seed fails the build.
 
 ## SQL migration format
 Each file must have exactly one `-- +goose Up` annotation. `-- +goose Down` is optional but should always be included.
@@ -86,7 +93,7 @@ This avoids the `ERROR: column contains null values` failure that occurs when yo
 Go migrations require the migration functions to be registered and compiled into the binary. `go run ./cmd/migrate` produces a fresh binary on each invocation with no registered functions. Use SQL migrations for all schema changes.
 
 ## Testcontainers and migrations
-Repository integration tests do **not** run goose migrations. Testcontainers starts a blank Postgres instance; tests create their own schema via `testDB.Exec(...)` in `TestMain` or per-test setup. This keeps tests independent of migration history and fast.
+Repository integration tests do **not** run goose migrations (the seed test is the exception — it checks the seed against the real schema). Testcontainers starts a blank Postgres instance; tests create their own schema via `testDB.Exec(...)` in `TestMain` or per-test setup. This keeps tests independent of migration history and fast.
 
 ## Goose tracking table
 Goose creates `goose_db_version` in the schema set by `BLUEPRINT_DB_SCHEMA`, or by `DATABASE_URL`'s own `search_path` (via `search_path` in the connection string). Never modify this table manually.

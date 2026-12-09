@@ -18,7 +18,7 @@ import (
 	"backend/internal/server"
 )
 
-func gracefulShutdown(apiServer *http.Server, done chan bool) {
+func gracefulShutdown(apiServer *http.Server, timeout time.Duration, done chan bool) {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -27,7 +27,8 @@ func gracefulShutdown(apiServer *http.Server, done chan bool) {
 	slog.Info("shutting down gracefully, press Ctrl+C again to force")
 	stop()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// In-flight requests get SHUTDOWN_TIMEOUT to finish.
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	if err := apiServer.Shutdown(ctx); err != nil {
 		slog.Error("server forced to shutdown", "error", err)
@@ -109,7 +110,7 @@ func main() {
 	slog.Info("API docs", "url", fmt.Sprintf("http://localhost%s/swagger/index.html", srv.Addr))
 
 	done := make(chan bool, 1)
-	go gracefulShutdown(srv, done)
+	go gracefulShutdown(srv, app.Config.ShutdownTimeout, done)
 
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		panic(fmt.Sprintf("http server error: %s", err))

@@ -35,6 +35,7 @@ make migrate-up-one               # apply the next pending migration only
 make migrate-down                 # roll back the last applied migration
 make migrate-reset                # roll back everything to version 0
 make migrate-version              # print current schema version
+make seed                         # fill the local database with demo data (never staging/production)
 ```
 
 ## Feature development workflow — always follow this

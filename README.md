@@ -220,6 +220,7 @@ make migrate-up                   # apply all pending migrations
 make migrate-down                 # roll back last migration
 make migrate-status               # show applied vs. pending
 make migrate-version              # print current schema version
+make seed                         # fill the local database with demo data
 ```
 
 ### Web

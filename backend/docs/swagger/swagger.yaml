@@ -66,6 +66,11 @@ definitions:
       uid:
         type: string
     type: object
+  handlers.livezResponse:
+    properties:
+      status:
+        type: string
+    type: object
   handlers.presignRequest:
     properties:
       content_type:
@@ -465,6 +470,18 @@ paths:
           schema:
             $ref: '#/definitions/handlers.HealthStats'
       summary: Health check
+      tags:
+      - ops
+  /livez:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.livezResponse'
+      summary: Liveness check
       tags:
       - ops
   /metrics:
