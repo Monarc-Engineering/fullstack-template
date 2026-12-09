@@ -8,6 +8,8 @@ sources:
   - components/common/h2.tsx
   - components/common/h3.tsx
   - components/common/loader.tsx
+  - components/common/EmptyState.tsx
+  - app/(dashboard)/loading.tsx
   - components/home/hero.tsx
   - components/home/about.tsx
   - lib/utils.ts
@@ -34,7 +36,7 @@ components/
   ui/       — shadcn primitives (avatar, badge, button, card, dialog, dropdown-menu,
                form, input, label, popover, scroll-area, select, separator, sheet,
                sidebar, skeleton, sonner, tabs, textarea, tooltip)
-  common/   — cross-feature reusable UI (container, h1, h2, h3, loader,
+  common/   — cross-feature reusable UI (container, h1, h2, h3, loader, EmptyState,
                floating-input, floating-textarea, floating-select-trigger)
   home/     — feature-scoped components (hero, about)
   layout/   — layout wrappers (navbar, footer, etc.)
@@ -57,6 +59,17 @@ export function cn(...inputs: ClassValue[]) {
 }
 ```
 Import it as `import { cn } from "@/lib/utils"` in every component that merges classes.
+
+## EmptyState and Loader (`components/common/`)
+
+- **`EmptyState`** — what a list shows before it has anything: a lucide icon, a title, an optional one-line description and an optional action (`{ label, icon?, onClick }` for a button or `{ label, icon?, href }` for a link), or `children` for an action that brings its own button. It fills its parent (`flex-1`, min height 18rem) over a faint fading grid; the grid and icons are `aria-hidden`. From Gigz.
+
+  ```tsx
+  <EmptyState icon={Inbox} title="No projects yet" description="Projects you create show up here."
+              action={{ label: 'New project', icon: Plus, onClick: openDialog }} />
+  ```
+
+- **`Loader`** (default export) — a spinning `Loader2Icon` inside `role="status"` with a screen-reader label (`label`, default "Loading"). `app/(dashboard)/loading.tsx` shows it while a dashboard page's server work finishes, so navigation responds at once.
 
 ## Floating-label fields (`components/common/floating-*.tsx`)
 
