@@ -77,6 +77,12 @@ type Config struct {
 	R2PublicURL                string
 	IPAPIKey                   string
 	CORSAllowedOrigins         []string
+	// ShutdownTimeout is how long in-flight requests get to finish after
+	// SIGTERM (SHUTDOWN_TIMEOUT, default 5s). Keep it under the platform's
+	// grace period: Cloud Run gives 10s, Kubernetes 30s by default.
+	ShutdownTimeout time.Duration
+	// invalidShutdownTimeout holds a SHUTDOWN_TIMEOUT that didn't parse, for validateConfig.
+	invalidShutdownTimeout string
 	// AdminEmails may use /api/v1/admin (ADMIN_EMAILS, comma-separated).
 	AdminEmails []string
 	// PostHog product analytics; both optional (token set requires host).
@@ -266,7 +272,11 @@ func loadConfig() Config {
 		}
 	}
 
+	shutdownTimeout, invalidShutdownTimeout := parseShutdownTimeout(os.Getenv("SHUTDOWN_TIMEOUT"))
+
 	return Config{
+		ShutdownTimeout:            shutdownTimeout,
+		invalidShutdownTimeout:     invalidShutdownTimeout,
 		Port:                       port,
 		Env:                        os.Getenv("ENV"),
 		RedisURL:                   os.Getenv("REDIS_URL"),
@@ -292,6 +302,20 @@ func loadConfig() Config {
 		PostHogHost:                strings.TrimSpace(os.Getenv("POSTHOG_HOST")),
 		DB:                         postgres.ConfigFromEnv(os.Getenv),
 	}
+}
+
+// parseShutdownTimeout reads SHUTDOWN_TIMEOUT as a Go duration ("15s").
+// Empty means 5s; anything unparsable or not positive is returned as invalid.
+func parseShutdownTimeout(raw string) (time.Duration, string) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 5 * time.Second, ""
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil || d <= 0 {
+		return 0, raw
+	}
+	return d, ""
 }
 
 // parseEmails splits a comma-separated list, lower-cased and trimmed, without blanks.
@@ -335,6 +359,10 @@ func validateConfig(cfg Config, log *slog.Logger) error {
 				issues = append(issues, fmt.Sprintf("TRUSTED_PROXIES entry %q is not an IP address or CIDR range", p))
 			}
 		}
+	}
+
+	if cfg.invalidShutdownTimeout != "" {
+		issues = append(issues, fmt.Sprintf("SHUTDOWN_TIMEOUT %q must be a positive duration such as 15s", cfg.invalidShutdownTimeout))
 	}
 
 	// The host picks the data region (US or EU), so it is never guessed.

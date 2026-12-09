@@ -53,7 +53,7 @@ type Config struct {
     IPAPIKey                   string
 }
 ```
-`loadConfig()` reads all values from environment variables. `PORT` defaults to `8080`. Database settings come from `postgres.ConfigFromEnv(os.Getenv)`, shared with `cmd/migrate`: `DATABASE_URL` when set, otherwise the `BLUEPRINT_DB_*` fields; `BLUEPRINT_DB_SCHEMA` defaults to `public` and `BLUEPRINT_DB_SSLMODE` to `disable` (the latter only without `DATABASE_URL`). `RateLimitBurst` is derived as `int(RPS)*5` when omitted and RPS is set. Optional fields (`RedisURL`, `FirebaseProjectID`, `FirebaseServiceAccountJSON`) default to empty string — their respective services are skipped when empty.
+`loadConfig()` reads all values from environment variables. `PORT` defaults to `8080`; `SHUTDOWN_TIMEOUT` (a Go duration) defaults to `5s` and is passed to `gracefulShutdown` in `cmd/api/main.go`. Database settings come from `postgres.ConfigFromEnv(os.Getenv)`, shared with `cmd/migrate`: `DATABASE_URL` when set, otherwise the `BLUEPRINT_DB_*` fields; `BLUEPRINT_DB_SCHEMA` defaults to `public` and `BLUEPRINT_DB_SSLMODE` to `disable` (the latter only without `DATABASE_URL`). `RateLimitBurst` is derived as `int(RPS)*5` when omitted and RPS is set. Optional fields (`RedisURL`, `FirebaseProjectID`, `FirebaseServiceAccountJSON`) default to empty string — their respective services are skipped when empty.
 
 ## Run sequence
 `bootstrap.Run(ctx)` executes these steps in order:
