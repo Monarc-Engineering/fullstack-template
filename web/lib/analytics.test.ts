@@ -1,15 +1,27 @@
 import posthog, { type CaptureResult } from 'posthog-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { initAnalytics, posthogHosts, posthogRewrites, track, withoutGeoIP } from './analytics'
+import { createIdentitySync, initAnalytics, posthogHosts, posthogRewrites, resetOnSignOut, track, withoutGeoIP } from './analytics'
 
 vi.mock('posthog-js', () => ({
-  default: { __loaded: false, init: vi.fn(), capture: vi.fn() },
+  default: {
+    __loaded: false,
+    init: vi.fn(),
+    capture: vi.fn(),
+    identify: vi.fn(),
+    reset: vi.fn(),
+    get_property: vi.fn(),
+    get_distinct_id: vi.fn(),
+  },
 }))
 
 const mocked = posthog as unknown as {
   __loaded: boolean
   init: ReturnType<typeof vi.fn>
   capture: ReturnType<typeof vi.fn>
+  identify: ReturnType<typeof vi.fn>
+  reset: ReturnType<typeof vi.fn>
+  get_property: ReturnType<typeof vi.fn>
+  get_distinct_id: ReturnType<typeof vi.fn>
 }
 
 afterEach(() => {
@@ -86,5 +98,74 @@ describe('track', () => {
     mocked.__loaded = true
     track('signed_up', { method: 'google' })
     expect(mocked.capture).toHaveBeenCalledWith('signed_up', { method: 'google' })
+  })
+})
+
+describe('resetOnSignOut', () => {
+  it('resets after a user this page identified signs out', () => {
+    expect(resetOnSignOut('uid-1', 'identified')).toBe(true)
+  })
+
+  it('resets a signed-in identity PostHog kept from an earlier visit', () => {
+    expect(resetOnSignOut(null, 'identified')).toBe(true)
+  })
+
+  it("keeps an anonymous visitor's ID, so they stay one visitor across visits", () => {
+    expect(resetOnSignOut(null, 'anonymous')).toBe(false)
+    expect(resetOnSignOut(null, undefined)).toBe(false)
+  })
+})
+
+describe('identity sync', () => {
+  const loaded = () => {
+    mocked.__loaded = true
+    mocked.get_property.mockReturnValue('anonymous')
+  }
+
+  it('does nothing while analytics is off', () => {
+    createIdentitySync()('uid-1')
+    expect(mocked.identify).not.toHaveBeenCalled()
+  })
+
+  it('identifies a signed-in user by Firebase UID only, once', () => {
+    loaded()
+    const sync = createIdentitySync()
+    sync('uid-1')
+    sync('uid-1')
+    expect(mocked.identify).toHaveBeenCalledTimes(1)
+    expect(mocked.identify).toHaveBeenCalledWith('uid-1')
+    expect(mocked.reset).not.toHaveBeenCalled()
+  })
+
+  it('resets on sign-out', () => {
+    loaded()
+    const sync = createIdentitySync()
+    sync('uid-1')
+    mocked.get_property.mockReturnValue('identified')
+    sync(null)
+    expect(mocked.reset).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps an anonymous visitor's ID on every page load", () => {
+    loaded()
+    createIdentitySync()(null)
+    expect(mocked.reset).not.toHaveBeenCalled()
+  })
+
+  it("clears an identity left from an earlier visit when nobody is signed in now", () => {
+    loaded()
+    mocked.get_property.mockReturnValue('identified')
+    createIdentitySync()(null)
+    expect(mocked.reset).toHaveBeenCalledTimes(1)
+  })
+
+  it("doesn't let a different account inherit the previous one's identity", () => {
+    loaded()
+    mocked.get_property.mockReturnValue('identified')
+    mocked.get_distinct_id.mockReturnValue('uid-old')
+    createIdentitySync()('uid-new')
+    expect(mocked.reset).toHaveBeenCalledTimes(1)
+    expect(mocked.identify).toHaveBeenCalledWith('uid-new')
+    expect(mocked.reset.mock.invocationCallOrder[0]).toBeLessThan(mocked.identify.mock.invocationCallOrder[0])
   })
 })
