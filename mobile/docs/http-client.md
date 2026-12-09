@@ -119,6 +119,10 @@ data class UserProfile(
 
 `ignoreUnknownKeys = true` on the `Json` instance ensures the client does not break when the backend adds new fields.
 
+### `createMe` — create the user's record
+
+`UserApi.createMe(name: String? = null)` posts to `POST /api/v1/me`, which creates the signed-in user's backend record if it doesn't exist and leaves an existing one untouched. It runs on `Dispatchers.IO`. `AuthViewModel` calls it after every successful sign-in, Google sign-in and registration (passing the registration name, which the cached ID token doesn't carry yet). It is best-effort: a failure doesn't undo the sign-in.
+
 ## BACKEND_URL build config field
 
 `BuildConfig.BACKEND_URL` is injected at build time from `local.properties`:

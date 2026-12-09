@@ -55,12 +55,60 @@ class AuthViewModelTest {
     private lateinit var fakeRepo: FakeAuthRepository
     private lateinit var viewModel: AuthViewModel
 
+    // Records each call to create the user's record (POST /api/v1/me).
+    private val ensuredNames = mutableListOf<String?>()
+    private var ensureResult: Result<Unit> = Result.success(Unit)
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         fakeRepo = FakeAuthRepository()
-        viewModel = AuthViewModel(fakeRepo)
+        ensuredNames.clear()
+        ensureResult = Result.success(Unit)
+        viewModel =
+            AuthViewModel(fakeRepo) { name ->
+                ensuredNames += name
+                ensureResult
+            }
     }
+
+    @Test
+    fun `signIn creates the user's record after signing in`() =
+        runTest {
+            viewModel.updateLoginEmail("test@example.com")
+            viewModel.updateLoginPassword("password")
+            viewModel.signIn()
+            assertEquals(listOf<String?>(null), ensuredNames)
+            assertEquals(AuthUiState.Success, viewModel.uiState.value)
+        }
+
+    @Test
+    fun `register creates the user's record with the registration name`() =
+        runTest {
+            viewModel.updateRegisterName("Ada Lovelace")
+            viewModel.updateRegisterEmail("ada@example.com")
+            viewModel.updateRegisterPassword("password1")
+            viewModel.updateRegisterConfirmPassword("password1")
+            viewModel.register()
+            assertEquals(listOf<String?>("Ada Lovelace"), ensuredNames)
+            assertEquals(AuthUiState.Success, viewModel.uiState.value)
+        }
+
+    @Test
+    fun `a failed sign-in creates no record`() =
+        runTest {
+            fakeRepo.signInResult = Result.failure(Exception("Invalid credentials"))
+            viewModel.signIn()
+            assertTrue(ensuredNames.isEmpty())
+        }
+
+    @Test
+    fun `sign-in still succeeds when the record cannot be created yet`() =
+        runTest {
+            ensureResult = Result.failure(Exception("backend unreachable"))
+            viewModel.signIn()
+            assertEquals(AuthUiState.Success, viewModel.uiState.value)
+        }
 
     @After
     fun tearDown() {
