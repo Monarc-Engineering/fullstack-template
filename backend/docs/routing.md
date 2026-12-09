@@ -1,6 +1,6 @@
 ---
 topic: routing
-last_verified: 2026-10-23
+last_verified: 2026-12-10
 sources:
   - internal/transport/handlers/handler.go
   - internal/transport/handlers/routes.go
@@ -81,7 +81,7 @@ prometheus.Register(postgres.NewDBStatsCollector(app.DB))
 
 return &http.Server{
     Addr:         fmt.Sprintf(":%d", app.Config.Port),
-    Handler:      h.RegisterRoutes(app.Config.RateLimitRPS, app.Config.RateLimitBurst, app.Config.SentryDSN, app.Config.CORSAllowedOrigins),
+    Handler:      h.RegisterRoutes(app.Config.RateLimitRPS, app.Config.RateLimitBurst, sentryOpts, app.Config.CORSAllowedOrigins),
     IdleTimeout:  time.Minute,
     ReadTimeout:  10 * time.Second,
     WriteTimeout: 30 * time.Second,
@@ -95,11 +95,10 @@ All routes are registered in `RegisterRoutes()` on `*Handler`, which returns `ht
 `h.verifier` (set via `NewHandler`) controls Firebase auth — the verifier is read from the struct, not passed to `RegisterRoutes`; a `nil` verifier skips Firebase auth (development only — see [auth](auth.md)).
 
 ```go
-func (h *Handler) RegisterRoutes(rps float64, burst int, sentryDSN string, allowedOrigins []string) http.Handler {
+func (h *Handler) RegisterRoutes(rps float64, burst int, sentryOpts middleware.SentryOptions, allowedOrigins []string) http.Handler {
     r := gin.New()
 
     r.Use(middleware.RequestID())
-    r.Use(middleware.SentryMiddleware(sentryDSN))
 
     // Gin's colorful logger locally; structured slog logger in staging/production.
     if gin.Mode() == gin.DebugMode {
@@ -107,6 +106,10 @@ func (h *Handler) RegisterRoutes(rps float64, burst int, sentryDSN string, allow
     } else {
         r.Use(gin.Recovery(), middleware.Logger())
     }
+
+    // Inside Recovery, so Sentry sees panics first (see observability.md).
+    r.Use(middleware.SentryMiddleware(sentryOpts))
+    r.Use(middleware.PanicStatus())
 
     r.Use(middleware.PrometheusMiddleware())
     r.Use(middleware.RateLimit(rps, burst))

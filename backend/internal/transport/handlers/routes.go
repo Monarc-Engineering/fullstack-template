@@ -17,10 +17,10 @@ import (
 
 // RegisterRoutes creates the Gin engine, applies middleware, and registers all routes.
 // rps and burst configure IP-based rate limiting; pass rps<=0 to disable.
-// sentryDSN enables Sentry error tracking; pass empty string to disable.
+// sentryOpts configures Sentry error tracking and tracing; an empty DSN disables it.
 // allowedOrigins is the list of CORS allowed origins; defaults to localhost:3000 when empty.
 // Firebase auth is read from h.verifier; nil disables auth (dev only).
-func (h *Handler) RegisterRoutes(rps float64, burst int, sentryDSN string, allowedOrigins []string) http.Handler {
+func (h *Handler) RegisterRoutes(rps float64, burst int, sentryOpts middleware.SentryOptions, allowedOrigins []string) http.Handler {
 	r := gin.New()
 
 	// Gin trusts every peer's X-Forwarded-For by default, which would let any
@@ -36,8 +36,10 @@ func (h *Handler) RegisterRoutes(rps float64, burst int, sentryDSN string, allow
 		_ = r.SetTrustedProxies(nil)
 	}
 
+	// Order matters: a middleware registered later runs inside the earlier ones.
+	// gin.Recovery must wrap Sentry, so Sentry sees a handler panic first,
+	// reports it, re-panics (Repanic: true), and Recovery then writes the 500.
 	r.Use(middleware.RequestID())
-	r.Use(middleware.SentryMiddleware(sentryDSN))
 
 	// Use Gin's colorful logger locally; structured slog logger in staging/production.
 	if gin.Mode() == gin.DebugMode {
@@ -46,13 +48,17 @@ func (h *Handler) RegisterRoutes(rps float64, burst int, sentryDSN string, allow
 		r.Use(gin.Recovery(), middleware.Logger())
 	}
 
+	r.Use(middleware.SentryMiddleware(sentryOpts))
+	r.Use(middleware.PanicStatus())
+
 	r.Use(middleware.PrometheusMiddleware())
 	r.Use(middleware.RateLimit(rps, burst))
 
 	r.Use(cors.New(cors.Config{
-		AllowOrigins:     allowedOrigins,
-		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
-		AllowHeaders:     []string{"Accept", "Authorization", "Content-Type"},
+		AllowOrigins: allowedOrigins,
+		AllowMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
+		// sentry-trace and baggage carry the web app's Sentry trace into the API.
+		AllowHeaders:     []string{"Accept", "Authorization", "Content-Type", "sentry-trace", "baggage"},
 		AllowCredentials: true,
 	}))
 

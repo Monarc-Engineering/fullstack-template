@@ -23,6 +23,8 @@ type Handler struct {
 	userRepo       usecase.UserRepository     // nil when not wired
 	// emailPreview serves /dev/emails, debug mode only; nil disables it.
 	emailPreview http.Handler
+	// analytics records product events; nil means off (see events()).
+	analytics usecase.Analytics
 	// trustedProxies may report the client IP in X-Forwarded-For / X-Real-IP.
 	// nil means middleware.PrivateNetworks; an empty slice trusts none.
 	trustedProxies []string
@@ -64,6 +66,20 @@ func NewHandler(
 func (h *Handler) WithEmailPreview(preview http.Handler) *Handler {
 	h.emailPreview = preview
 	return h
+}
+
+// WithAnalytics sets where product events go (PostHog when configured).
+func (h *Handler) WithAnalytics(a usecase.Analytics) *Handler {
+	h.analytics = a
+	return h
+}
+
+// events returns the analytics sink, or a no-op when none is set.
+func (h *Handler) events() usecase.Analytics {
+	if h.analytics == nil {
+		return usecase.NoAnalytics{}
+	}
+	return h.analytics
 }
 
 // WithTrustedProxies sets which peers (IPs or CIDRs) may report the client IP

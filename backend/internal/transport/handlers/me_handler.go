@@ -86,5 +86,7 @@ func (h *Handler) DeleteMeHandler(c *gin.Context) {
 		JSONError(c, http.StatusInternalServerError, "internal_error", "failed to delete account")
 		return
 	}
+	// Anonymous: the account is gone, so the event must not point back at the person.
+	h.events().Capture("", "account_deleted", nil)
 	c.Status(http.StatusNoContent)
 }

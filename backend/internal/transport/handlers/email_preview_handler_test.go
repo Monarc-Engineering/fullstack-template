@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+
+	"backend/internal/transport/middleware"
 )
 
 // previewStub records the path it was asked for.
@@ -24,7 +26,7 @@ func serveEmailPreview(t *testing.T, mode string, preview http.Handler, path str
 
 	h := (&Handler{}).WithEmailPreview(preview)
 	w := httptest.NewRecorder()
-	h.RegisterRoutes(0, 0, "", []string{"http://localhost:3000"}).ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+	h.RegisterRoutes(0, 0, middleware.SentryOptions{}, []string{"http://localhost:3000"}).ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
 	return w.Code
 }
 

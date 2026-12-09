@@ -1,6 +1,6 @@
 ---
 topic: environment
-last_verified: 2026-12-09
+last_verified: 2026-12-10
 sources:
   - .env
   - .env.example
@@ -41,6 +41,9 @@ This runs on package init before any env var is read — no explicit `godotenv.L
 | `REDIS_URL` | `bootstrap.go` | — | Redis connection URL. When omitted or empty, cache/Redis initialization is skipped and the app runs without Redis. |
 | `BLUEPRINT_WS_ALLOWED_ORIGIN` | `internal/transport/handlers/ws_handler.go` | — | Allowed origin for WebSocket CORS checks in staging/production. When omitted, WebSocket origin validation is skipped (local dev). |
 | `SENTRY_DSN` | `bootstrap.go`, `internal/transport/handlers/routes.go` | — | Sentry error-tracking DSN. When omitted, the Sentry middleware is not registered. |
+| `SENTRY_RELEASE` | read by the Sentry SDK | baked into the production image (git commit) | Release every Sentry event is tagged with. The Dockerfile sets it from the `SENTRY_RELEASE` build arg, which `backend-image.yml` passes as the commit SHA. Locally the SDK falls back to the binary's VCS revision. |
+| `POSTHOG_PROJECT_TOKEN` | `bootstrap.go` | — | PostHog project token (`phc_...`). When omitted, product events are discarded (`usecase.NoAnalytics`). See [analytics](analytics.md). |
+| `POSTHOG_HOST` | `bootstrap.go` | — | PostHog ingestion host, e.g. `https://eu.i.posthog.com`. **Required** when `POSTHOG_PROJECT_TOKEN` is set — it picks the data region. |
 | `MAILJET_API_KEY` | `bootstrap.go` | — | Mailjet API key. When omitted (or empty), `App.EmailSender` is `nil` and no email is sent. |
 | `MAILJET_SECRET_KEY` | `bootstrap.go` | — | Mailjet secret key. Must be provided alongside `MAILJET_API_KEY`. |
 | `FROM_EMAIL` | `bootstrap.go` | — | Verified Mailjet sender address (e.g. `no-reply@example.com`). Required when `MAILJET_API_KEY` and `MAILJET_SECRET_KEY` are set; startup fails if omitted. |

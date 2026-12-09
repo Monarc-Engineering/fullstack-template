@@ -17,6 +17,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "github.com/joho/godotenv/autoload"
 
+	"backend/internal/infrastructure/analytics"
 	"backend/internal/infrastructure/cache/redis"
 	"backend/internal/infrastructure/database/postgres"
 	"backend/internal/infrastructure/email"
@@ -49,6 +50,7 @@ type App struct {
 	EmailSender    usecase.EmailSender         // nil when MAILJET_API_KEY is not set
 	StorageService usecase.StorageService      // nil when R2_ACCOUNT_ID is not set
 	GeoLocator     usecase.GeoLocator          // always initialised; free tier works without a key
+	Analytics      usecase.Analytics           // NoAnalytics when POSTHOG_PROJECT_TOKEN is not set
 	Config         Config
 	Log            *slog.Logger
 }
@@ -75,6 +77,9 @@ type Config struct {
 	R2PublicURL                string
 	IPAPIKey                   string
 	CORSAllowedOrigins         []string
+	// PostHog product analytics; both optional (token set requires host).
+	PostHogProjectToken string
+	PostHogHost         string
 	// TrustedProxies may report the client IP in forwarding headers. nil uses
 	// the private-network default; empty ("none") trusts no proxy.
 	TrustedProxies []string
@@ -197,6 +202,16 @@ func Run(ctx context.Context) (*App, error) {
 	geoLocator := ipgeo.New(cache, cfg.IPAPIKey)
 	log.Info("bootstrap: ipapi geolocation client initialised", "cached", cache != nil)
 
+	var events usecase.Analytics = usecase.NoAnalytics{}
+	if cfg.PostHogProjectToken != "" {
+		ph, err := analytics.NewPostHog(cfg.PostHogProjectToken, cfg.PostHogHost)
+		if err != nil {
+			return nil, fmt.Errorf("bootstrap: posthog: %w", err)
+		}
+		events = ph
+		log.Info("bootstrap: posthog analytics initialised", "host", cfg.PostHogHost)
+	}
+
 	log.Info("bootstrap: all checks passed — ready to serve")
 
 	return &App{
@@ -209,6 +224,7 @@ func Run(ctx context.Context) (*App, error) {
 		EmailSender:    emailSender,
 		StorageService: storageService,
 		GeoLocator:     geoLocator,
+		Analytics:      events,
 		Config:         cfg,
 		Log:            log,
 	}, nil
@@ -269,6 +285,8 @@ func loadConfig() Config {
 		IPAPIKey:                   os.Getenv("IPAPI_KEY"),
 		CORSAllowedOrigins:         corsOrigins,
 		TrustedProxies:             trustedProxies,
+		PostHogProjectToken:        strings.TrimSpace(os.Getenv("POSTHOG_PROJECT_TOKEN")),
+		PostHogHost:                strings.TrimSpace(os.Getenv("POSTHOG_HOST")),
 		DB:                         postgres.ConfigFromEnv(os.Getenv),
 	}
 }
@@ -303,6 +321,11 @@ func validateConfig(cfg Config, log *slog.Logger) error {
 				issues = append(issues, fmt.Sprintf("TRUSTED_PROXIES entry %q is not an IP address or CIDR range", p))
 			}
 		}
+	}
+
+	// The host picks the data region (US or EU), so it is never guessed.
+	if cfg.PostHogProjectToken != "" {
+		requireNonEmpty("POSTHOG_HOST", cfg.PostHogHost)
 	}
 
 	// Mailjet: if any credential is provided, the full set is required.

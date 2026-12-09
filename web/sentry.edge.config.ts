@@ -1,7 +1,6 @@
-import * as Sentry from "@sentry/nextjs";
+// Sentry in the edge runtime (any route that opts into `runtime = "edge"`), loaded by
+// register() in instrumentation.ts. Options are shared with the other runtimes (lib/sentry.ts).
+import * as Sentry from '@sentry/nextjs'
+import { baseSentryOptions } from '@/lib/sentry'
 
-Sentry.init({
-  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-  tracesSampleRate: 1.0,
-  debug: false,
-});
+Sentry.init(baseSentryOptions())

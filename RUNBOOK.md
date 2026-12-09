@@ -64,6 +64,7 @@ Production accounts required:
 | `CORS_ALLOWED_ORIGINS` | Yes | Comma-separated list, e.g. `https://app.example.com` |
 | `TRUSTED_PROXIES` | No | IPs/CIDRs allowed to report the client IP. Default (private networks) suits most platforms; behind Cloudflare or another public CDN, list its ranges; `none` trusts no proxy |
 | `SENTRY_DSN` | No | Sentry DSN — omit to disable |
+| `POSTHOG_PROJECT_TOKEN` / `POSTHOG_HOST` | No | PostHog server-side product events; the host is required with the token (`backend/docs/analytics.md`) |
 | `RATE_LIMIT_RPS` | No | Requests/sec per IP (default: disabled) |
 | `MAILJET_API_KEY` | No | Mailjet API key — omit to disable email |
 | `R2_ACCOUNT_ID` | No | Cloudflare R2 account ID — omit to disable storage |
@@ -81,6 +82,9 @@ Production accounts required:
 | `BACKEND_URL` | Yes | Go backend URL (server-side only) |
 | `NEXT_PUBLIC_BACKEND_URL` | Yes | Go backend URL (client-side) |
 | `NEXT_PUBLIC_SENTRY_DSN` | No | Sentry DSN |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` / `NEXT_PUBLIC_POSTHOG_HOST` | No | PostHog product analytics — production only; both unset turns it off (`web/docs/analytics.md`) |
+| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | No | `staging` on the staging deployment; defaults to the platform's environment |
+| `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` | No | Build-time only: upload source maps so stack traces show your code |
 
 ---
 
@@ -529,7 +533,12 @@ cd backend && make docker-run   # starts Postgres + Prometheus + Grafana
 
 ### Sentry error tracking
 
-Set `SENTRY_DSN` (backend) and `NEXT_PUBLIC_SENTRY_DSN` (web). Errors are captured automatically; the backend uses the Gin middleware, the web uses the Next.js Sentry plugin.
+Set `SENTRY_DSN` (backend) and `NEXT_PUBLIC_SENTRY_DSN` (web). With them set:
+
+- **Backend:** handler panics (with stack traces), request traces (10% in staging/production) and logged warnings/errors, tagged with `ENV` and the image's commit (`SENTRY_RELEASE`). See `backend/docs/observability.md`.
+- **Web:** browser, Server Component, route-handler and Server Action errors, traces, logs and Session Replay (masked). See `web/docs/observability.md`.
+
+Neither side sends IP addresses, cookies or request bodies. To check it works after a deploy, trigger an error on purpose (e.g. throw from a test page) and confirm it arrives with the right environment.
 
 ### pprof profiling
 

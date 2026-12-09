@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -17,7 +18,9 @@ import (
 	"backend/internal/infrastructure/email"
 	"backend/internal/infrastructure/ws"
 	"backend/internal/transport/handlers"
+	"backend/internal/transport/middleware"
 	"backend/internal/usecase"
+	"backend/pkg/logger"
 )
 
 // NewServer wires all layers and returns a configured *http.Server.
@@ -61,7 +64,8 @@ func NewServer(app *bootstrap.App, hub *ws.Hub) (*http.Server, error) {
 
 	h := handlers.NewHandler(healthUC, app.Firebase, hub, app.Enqueuer, queueUI, app.FCMSender, fcmTokenRepo, app.EmailSender, app.StorageService, app.GeoLocator, app.StreamProducer, userRepo).
 		WithEmailPreview(email.NewPreview("/dev/emails")).
-		WithTrustedProxies(app.Config.TrustedProxies)
+		WithTrustedProxies(app.Config.TrustedProxies).
+		WithAnalytics(app.Analytics)
 
 	// Register DB pool metrics collector.
 	// AlreadyRegisteredError is silenced — only the first registration wins
@@ -74,9 +78,20 @@ func NewServer(app *bootstrap.App, hub *ws.Hub) (*http.Server, error) {
 		}
 	}
 
+	// Release is left to the SDK, which reads SENTRY_RELEASE.
+	sentryOpts := middleware.SentryOptions{
+		DSN:              app.Config.SentryDSN,
+		Environment:      app.Config.Env,
+		TracesSampleRate: middleware.TracesSampleRate(app.Config.Env),
+	}
+
+	routes := h.RegisterRoutes(app.Config.RateLimitRPS, app.Config.RateLimitBurst, sentryOpts, app.Config.CORSAllowedOrigins)
+	// Sentry starts in RegisterRoutes; from here warnings and errors go to it as logs too.
+	slog.SetDefault(logger.WithSentry(slog.Default()))
+
 	return &http.Server{
 		Addr:         fmt.Sprintf(":%d", app.Config.Port),
-		Handler:      h.RegisterRoutes(app.Config.RateLimitRPS, app.Config.RateLimitBurst, app.Config.SentryDSN, app.Config.CORSAllowedOrigins),
+		Handler:      routes,
 		IdleTimeout:  time.Minute,
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 30 * time.Second,
