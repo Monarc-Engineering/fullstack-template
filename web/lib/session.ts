@@ -3,6 +3,9 @@ import 'server-only'
 import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { getAdminAuth } from './firebase-admin'
+import { SESSION_COOKIE } from './session-cookie'
+
+export { SESSION_COOKIE }
 
 // Server-side sign-in state: a Firebase session cookie (docs/auth.md).
 //
@@ -13,7 +16,6 @@ import { getAdminAuth } from './firebase-admin'
 // getSession(); calls to the Go API forward it as the bearer token
 // (lib/api.ts), and the API verifies it as a session cookie.
 
-export const SESSION_COOKIE = 'session'
 /** Session length: five days (Firebase allows up to two weeks). */
 export const SESSION_MAX_AGE_SECONDS = 5 * 24 * 60 * 60
 /** How recent the sign-in behind an ID token must be to mint a session. */

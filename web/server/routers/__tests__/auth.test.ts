@@ -1,26 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { SessionUser } from '@/lib/session'
+
+const session = vi.hoisted(() => ({ getSession: vi.fn() }))
+vi.mock('@/lib/session', () => session)
+
 import { appRouter } from '../_app'
 import { createTRPCContext } from '../../trpc'
-import type { Session } from 'next-auth'
 
-vi.mock('@/auth', () => ({
-  auth: vi.fn(),
-}))
-
-import { auth } from '@/auth'
-// auth is overloaded (session getter and middleware wrapper); tests use the getter.
-const mockAuth = vi.mocked(auth as unknown as () => Promise<Session | null>)
-
-function makeContext(session: Session | null = null) {
+function makeContext(user: SessionUser | null = null) {
   const req = new Request('http://localhost/api/trpc') as import('next/server').NextRequest
-  mockAuth.mockResolvedValue(session)
+  session.getSession.mockResolvedValue(user)
   return createTRPCContext({ req })
 }
 
-const validSession: Session = {
-  user: { id: '123', email: 'test@example.com', name: 'Test User' },
-  expires: '2099-01-01T00:00:00.000Z',
-}
+const signedIn: SessionUser = { uid: '123', email: 'test@example.com', name: 'Test User', picture: null }
 
 describe('protectedProcedure', () => {
   beforeEach(() => {
@@ -28,29 +21,12 @@ describe('protectedProcedure', () => {
   })
 
   it('throws UNAUTHORIZED when no session present', async () => {
-    const ctx = await makeContext(null)
-    const caller = appRouter.createCaller(ctx)
+    const caller = appRouter.createCaller(await makeContext(null))
     await expect(caller.auth.session()).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 
-  it('allows access with valid session', async () => {
-    const ctx = await makeContext(validSession)
-    const caller = appRouter.createCaller(ctx)
-    const result = await caller.auth.session()
-    expect(result).toMatchObject({ authenticated: true, user: { email: 'test@example.com' } })
-  })
-
-  it('returns user data in session query', async () => {
-    const ctx = await makeContext(validSession)
-    const caller = appRouter.createCaller(ctx)
-    const result = await caller.auth.session()
-    expect(result.user?.name).toBe('Test User')
-  })
-
-  it('signOut returns success for authenticated user', async () => {
-    const ctx = await makeContext(validSession)
-    const caller = appRouter.createCaller(ctx)
-    const result = await caller.auth.signOut()
-    expect(result).toEqual({ success: true })
+  it("returns the session cookie's user", async () => {
+    const caller = appRouter.createCaller(await makeContext(signedIn))
+    expect(await caller.auth.session()).toEqual({ authenticated: true, user: signedIn })
   })
 })

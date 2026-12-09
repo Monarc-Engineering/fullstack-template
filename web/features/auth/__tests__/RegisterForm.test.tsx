@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RegisterForm } from '../components/RegisterForm'
@@ -7,17 +7,20 @@ vi.mock('firebase/auth', () => ({
   createUserWithEmailAndPassword: vi.fn(),
   updateProfile: vi.fn(),
 }))
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth'
 
 vi.mock('@/lib/firebase', () => ({
   getFirebaseAuth: vi.fn(),
 }))
 
-vi.mock('next-auth/react', () => ({
-  signIn: vi.fn(),
-}))
+const flow = vi.hoisted(() => ({ completeSignIn: vi.fn(), push: vi.fn(), refresh: vi.fn(), toastError: vi.fn() }))
+
+vi.mock('../complete-sign-in', () => ({ completeSignIn: flow.completeSignIn }))
+
+vi.mock('sonner', () => ({ toast: { error: flow.toastError } }))
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: flow.push, refresh: flow.refresh }),
 }))
 
 describe('RegisterForm', () => {
@@ -54,5 +57,37 @@ describe('RegisterForm', () => {
     await user.click(screen.getByRole('button', { name: /create account/i }))
 
     expect(await screen.findByText(/at least 8 characters/i)).toBeInTheDocument()
+  })
+
+  describe('submitting', () => {
+    beforeEach(() => vi.clearAllMocks())
+
+    const submit = async () => {
+      render(<RegisterForm />)
+      const user = userEvent.setup()
+      await user.type(screen.getByLabelText(/^name$/i), 'Ada Lovelace')
+      await user.type(screen.getByLabelText(/^email$/i), 'ada@example.com')
+      await user.type(screen.getByLabelText(/^password$/i), 'password123')
+      await user.type(screen.getByLabelText(/confirm password/i), 'password123')
+      await user.click(screen.getByRole('button', { name: /create account|sign up|register/i }))
+    }
+
+    it('sets the name, then starts the session with a refreshed token that carries it', async () => {
+      const firebaseUser = { uid: 'n1' }
+      vi.mocked(createUserWithEmailAndPassword).mockResolvedValue({ user: firebaseUser } as never)
+      flow.completeSignIn.mockResolvedValue(true)
+      await submit()
+      await vi.waitFor(() => expect(flow.push).toHaveBeenCalledWith('/dashboard'))
+      expect(updateProfile).toHaveBeenCalledWith(firebaseUser, { displayName: 'Ada Lovelace' })
+      expect(flow.completeSignIn).toHaveBeenCalledWith(firebaseUser, { refreshToken: true })
+    })
+
+    it('sends the new account to sign in when the session cannot start', async () => {
+      vi.mocked(createUserWithEmailAndPassword).mockResolvedValue({ user: { uid: 'n1' } } as never)
+      flow.completeSignIn.mockResolvedValue(false)
+      await submit()
+      await vi.waitFor(() => expect(flow.push).toHaveBeenCalledWith('/login'))
+      expect(flow.toastError).toHaveBeenCalled()
+    })
   })
 })

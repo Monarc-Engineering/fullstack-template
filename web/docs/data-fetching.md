@@ -181,4 +181,4 @@ export default async function DashboardPage() {
 
 `ProfileCard` (`app/(dashboard)/dashboard/ProfileCard.tsx`) is a pure Server Component — no `"use client"` directive — that receives a `UserProfile` prop and renders it.
 
-> Auth note: NextAuth is configured with the JWT/Credentials strategy. The original Firebase ID token is not stored in the session — only decoded claims (uid, email, name) are. `fetchUserProfile` therefore sends `X-User-Id` instead of a Firebase Bearer token.
+> Auth note: the page reads the signed-in user with `getSession()` (Firebase session cookie, see [auth](auth.md)).

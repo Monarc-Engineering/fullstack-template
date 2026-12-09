@@ -73,7 +73,6 @@ Production accounts required:
 
 | Variable | Required | Description |
 |---|---|---|
-| `AUTH_SECRET` | Yes | `openssl rand -base64 32` |
 | `FIREBASE_PROJECT_ID` | Yes | Same project as backend |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Same service account as backend |
 | `NEXT_PUBLIC_FIREBASE_API_KEY` | Yes | Firebase client config |
@@ -139,7 +138,6 @@ Run through this before going live with any project based on this template.
 
 ### Configuration
 - [ ] `ENV` is set to `production` — enables JSON logging and disables `/debug/pprof` and `/admin/queues`
-- [ ] `AUTH_SECRET` is a strong random value: `openssl rand -base64 32`
 - [ ] `CORS_ALLOWED_ORIGINS` lists your exact domain(s) — never `*` in production
 - [ ] `BLUEPRINT_DB_SSLMODE` is `require`
 - [ ] `RATE_LIMIT_RPS` is configured to a sensible value for your expected traffic

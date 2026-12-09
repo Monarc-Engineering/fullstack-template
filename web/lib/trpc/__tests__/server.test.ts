@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 
-vi.mock('@/auth', () => ({
-  auth: vi.fn().mockResolvedValue(null),
+vi.mock('@/lib/session', () => ({
+  getSession: vi.fn().mockResolvedValue(null),
 }))
 
 vi.mock('next/headers', () => ({
@@ -20,7 +20,6 @@ describe('createServerCaller', () => {
     const caller = await createServerCaller()
     expect(typeof caller.health.query).toBe('function')
     expect(typeof caller.auth.session).toBe('function')
-    expect(typeof caller.auth.signOut).toBe('function')
     expect(typeof caller.notifications.list).toBe('function')
   })
 
