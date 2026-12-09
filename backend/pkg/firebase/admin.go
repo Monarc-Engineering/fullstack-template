@@ -50,13 +50,15 @@ func toFirebaseToken(tok *auth.Token) *usecase.FirebaseToken {
 	email, _ := tok.Claims["email"].(string)
 	name, _ := tok.Claims["name"].(string)
 	photoURL, _ := tok.Claims["picture"].(string)
+	emailVerified, _ := tok.Claims["email_verified"].(bool)
 
 	return &usecase.FirebaseToken{
-		UID:      tok.UID,
-		Email:    email,
-		Name:     name,
-		PhotoURL: photoURL,
-		Claims:   tok.Claims,
+		UID:           tok.UID,
+		Email:         email,
+		Name:          name,
+		PhotoURL:      photoURL,
+		EmailVerified: emailVerified,
+		Claims:        tok.Claims,
 	}
 }
 

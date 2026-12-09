@@ -8,6 +8,7 @@ sources:
   - lib/firebase-admin.ts
   - proxy.ts
   - lib/safe-redirect.ts
+  - lib/admin.ts
   - app/(auth)/login/page.tsx
   - app/(auth)/register/page.tsx
   - server/trpc.ts
@@ -88,6 +89,23 @@ const { user, isAuthenticated, isLoading } = useSession() // user: { id, name, e
 ```
 
 `useSession` is loading until Firebase restores any saved sign-in, and treats an unconfigured Firebase (no `NEXT_PUBLIC_FIREBASE_*`) as signed out so pages still render.
+
+## Admins
+
+`isAdmin()` (`lib/admin.ts`, server-only) asks the Go API's `GET /api/v1/admin/me`, which checks the backend's `ADMIN_EMAILS` allowlist — so the list lives in one place. It is `false` when signed out, not listed, unverified, or when the API can't be reached; memoised per request.
+
+```tsx
+// app/(dashboard)/admin/page.tsx
+import { notFound } from 'next/navigation'
+import { isAdmin } from '@/lib/admin'
+
+export default async function AdminPage() {
+  if (!(await isAdmin())) notFound()
+  // …
+}
+```
+
+Admin-only data must also come from `/api/v1/admin/*` routes, which enforce the same check server-side; hiding a page is not access control.
 
 ## Validation (`features/auth/validation.ts`)
 

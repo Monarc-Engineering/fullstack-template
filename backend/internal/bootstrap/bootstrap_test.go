@@ -272,6 +272,14 @@ func TestValidateConfig_PostHogTokenNeedsHost(t *testing.T) {
 	}
 }
 
+func TestLoadConfig_AdminEmails(t *testing.T) {
+	t.Setenv("ADMIN_EMAILS", "Ops@Example.com, lead@example.com")
+	cfg := loadConfig()
+	if strings.Join(cfg.AdminEmails, "|") != "ops@example.com|lead@example.com" {
+		t.Errorf("AdminEmails = %v, want lower-cased and trimmed", cfg.AdminEmails)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // jitteredBackoff
 // ---------------------------------------------------------------------------

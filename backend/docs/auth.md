@@ -9,6 +9,8 @@ sources:
   - internal/transport/handlers/routes.go
   - internal/server/server.go
   - pkg/firebase/admin.go
+  - internal/transport/middleware/admin.go
+  - internal/transport/handlers/admin_handler.go
   - internal/bootstrap/bootstrap.go
 ---
 
@@ -94,6 +96,21 @@ Retrieve claims inside a handler:
 val, _ := c.Get(middleware.FirebaseClaimsKey)
 token, ok := val.(*usecase.FirebaseToken)
 ```
+
+## Admin access
+
+Admins are signed-in users whose **verified** email is on `ADMIN_EMAILS` (comma-separated, case-insensitive). This replaces a shared admin password, as ActionChallenge did: every admin action traces to a person, and access is granted or removed per email.
+
+```go
+admin := api.Group("/admin", middleware.RequireAdmin(h.adminEmails)) // after FirebaseAuth
+admin.GET("/me", h.AdminMeHandler)
+```
+
+- `401` without a token; `403` (`NOT_ADMIN`) when the email is unverified, missing or not listed. An unverified email is refused even when listed — anyone can sign up claiming an address. Google sign-ins arrive verified.
+- An empty `ADMIN_EMAILS` admits nobody. The group is only registered when Firebase auth is on.
+- `FirebaseToken.EmailVerified` carries Firebase's `email_verified` claim.
+- `GET /api/v1/admin/me` answers 200 for admins. The web app's `isAdmin()` asks it, so the allowlist lives only here.
+- Add admin routes to the same group.
 
 ## MeHandler (GET /api/v1/me)
 
