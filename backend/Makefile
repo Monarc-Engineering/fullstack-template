@@ -58,6 +58,10 @@ watch:
 
 # ---- Migrations (goose) ----
 
+# Fill the local database with demo data (refuses ENV=staging/production). Run migrate-up first.
+seed:
+	@go run ./cmd/seed
+
 migrate-up:
 	@go run ./cmd/migrate up
 
@@ -84,4 +88,4 @@ migrate-create:
 
 .PHONY: all build run test clean watch lint docker-run docker-down itest swagger \
         migrate-up migrate-up-one migrate-down migrate-down-to migrate-reset \
-        migrate-status migrate-version migrate-create
+        migrate-status migrate-version migrate-create seed
