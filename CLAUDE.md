@@ -75,7 +75,7 @@ Each doc file has `last_verified` and `sources` frontmatter. The `docs` agent ma
 ```
 backend/
   cmd/api/main.go               # entry point — wires layers, graceful shutdown
-  cmd/migrate/main.go           # migration CLI — wraps goose, reads BLUEPRINT_DB_* env vars
+  cmd/migrate/main.go           # migration CLI — wraps goose, reads DATABASE_URL or BLUEPRINT_DB_* env vars
   internal/
     bootstrap/
       bootstrap.go              # App struct, Run() — config validation, DB init, service probing

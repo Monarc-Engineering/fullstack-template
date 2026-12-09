@@ -1,6 +1,6 @@
 ---
 topic: bootstrap
-last_verified: 2026-06-23
+last_verified: 2026-12-09
 sources:
   - internal/bootstrap/bootstrap.go
   - internal/server/server.go
@@ -53,7 +53,7 @@ type Config struct {
     IPAPIKey                   string
 }
 ```
-`loadConfig()` reads all values from environment variables. `PORT` defaults to `8080`; `BLUEPRINT_DB_SCHEMA` defaults to `public`; `BLUEPRINT_DB_SSLMODE` defaults to `disable`. `RateLimitBurst` is derived as `int(RPS)*5` when omitted and RPS is set. Optional fields (`RedisURL`, `FirebaseProjectID`, `FirebaseServiceAccountJSON`) default to empty string — their respective services are skipped when empty.
+`loadConfig()` reads all values from environment variables. `PORT` defaults to `8080`. Database settings come from `postgres.ConfigFromEnv(os.Getenv)`, shared with `cmd/migrate`: `DATABASE_URL` when set, otherwise the `BLUEPRINT_DB_*` fields; `BLUEPRINT_DB_SCHEMA` defaults to `public` and `BLUEPRINT_DB_SSLMODE` to `disable` (the latter only without `DATABASE_URL`). `RateLimitBurst` is derived as `int(RPS)*5` when omitted and RPS is set. Optional fields (`RedisURL`, `FirebaseProjectID`, `FirebaseServiceAccountJSON`) default to empty string — their respective services are skipped when empty.
 
 ## Run sequence
 `bootstrap.Run(ctx)` executes these steps in order:
@@ -82,14 +82,18 @@ if err != nil {
 The signal-aware context means Ctrl-C during startup cancels probes immediately rather than waiting for timeouts to expire.
 
 ## Config validation
-`validateConfig` checks that all five required DB env vars are non-empty before attempting a connection:
+`validateConfig` checks the database settings before attempting a connection. With `DATABASE_URL` set, it must parse as a `postgres://` or `postgresql://` URL with a host (the error never echoes the URL, which carries the password). Otherwise all five `BLUEPRINT_DB_*` connection fields must be non-empty:
 
 ```go
-requireNonEmpty("BLUEPRINT_DB_HOST", cfg.DB.Host)
-requireNonEmpty("BLUEPRINT_DB_PORT", cfg.DB.Port)
-requireNonEmpty("BLUEPRINT_DB_DATABASE", cfg.DB.Database)
-requireNonEmpty("BLUEPRINT_DB_USERNAME", cfg.DB.Username)
-requireNonEmpty("BLUEPRINT_DB_PASSWORD", cfg.DB.Password)
+if cfg.DB.URL != "" {
+	// must parse, use the postgres/postgresql scheme, and name a host
+} else {
+	requireNonEmpty("BLUEPRINT_DB_HOST", cfg.DB.Host)
+	requireNonEmpty("BLUEPRINT_DB_PORT", cfg.DB.Port)
+	requireNonEmpty("BLUEPRINT_DB_DATABASE", cfg.DB.Database)
+	requireNonEmpty("BLUEPRINT_DB_USERNAME", cfg.DB.Username)
+	requireNonEmpty("BLUEPRINT_DB_PASSWORD", cfg.DB.Password)
+}
 ```
 
 Failures are collected and returned as `*ConfigError` — all issues reported at once, not just the first.

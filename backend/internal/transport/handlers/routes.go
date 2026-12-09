@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"log/slog"
 	"net/http"
 	"net/http/pprof"
 
@@ -21,6 +22,19 @@ import (
 // Firebase auth is read from h.verifier; nil disables auth (dev only).
 func (h *Handler) RegisterRoutes(rps float64, burst int, sentryDSN string, allowedOrigins []string) http.Handler {
 	r := gin.New()
+
+	// Gin trusts every peer's X-Forwarded-For by default, which would let any
+	// client choose its own IP (and so its own rate-limit bucket). Trust only
+	// the configured proxies; c.ClientIP() falls back to the TCP peer.
+	trusted := h.trustedProxies
+	if trusted == nil {
+		trusted = middleware.PrivateNetworks
+	}
+	if err := r.SetTrustedProxies(trusted); err != nil {
+		// validateConfig rejects bad entries at startup; this is a backstop.
+		slog.Error("routes: invalid trusted proxies, trusting none", "error", err)
+		_ = r.SetTrustedProxies(nil)
+	}
 
 	r.Use(middleware.RequestID())
 	r.Use(middleware.SentryMiddleware(sentryDSN))

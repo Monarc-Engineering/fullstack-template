@@ -1,8 +1,9 @@
 ---
 topic: migrations
-last_verified: 2026-06-23
+last_verified: 2026-12-09
 sources:
   - cmd/migrate/main.go
+  - internal/infrastructure/database/migrations/embed.go
   - internal/infrastructure/database/migrations/
   - Makefile
 ---
@@ -11,7 +12,9 @@ sources:
 
 ## Tool
 goose v3 (`github.com/pressly/goose/v3`).
-Entry point: `cmd/migrate/main.go` — a thin wrapper that reuses `postgres.NewPostgresDB` and reads the same `BLUEPRINT_DB_*` env vars as the server. No separate goose binary installation needed.
+Entry point: `cmd/migrate/main.go` — a thin wrapper that reuses `postgres.NewPostgresDB` and reads the same database settings as the server through `postgres.ConfigFromEnv`: `DATABASE_URL` when set, otherwise the `BLUEPRINT_DB_*` vars. No separate goose binary installation needed.
+
+The SQL files are compiled into the binary (`migrations.FS`, `//go:embed *.sql` in `internal/infrastructure/database/migrations/embed.go`), so a built `migrate` runs from any directory — this is how the production image runs migrations without the source tree. `create` is the exception: it writes a new file to `internal/infrastructure/database/migrations/` and must be run from `backend/` (as `make migrate-create` does). `go run` rebuilds the binary each time, so new files are picked up locally without extra steps. `embed_test.go` fails if a `.sql` file on disk is missing from the embedded set.
 
 ## File location
 `backend/internal/infrastructure/database/migrations/` — SQL files only. Naming: `YYYYMMDDHHMMSS_<slug>.sql`, created automatically by `make migrate-create`.
@@ -86,7 +89,7 @@ Go migrations require the migration functions to be registered and compiled into
 Repository integration tests do **not** run goose migrations. Testcontainers starts a blank Postgres instance; tests create their own schema via `testDB.Exec(...)` in `TestMain` or per-test setup. This keeps tests independent of migration history and fast.
 
 ## Goose tracking table
-Goose creates `goose_db_version` in the schema set by `BLUEPRINT_DB_SCHEMA` (via `search_path` in the connection string). Never modify this table manually.
+Goose creates `goose_db_version` in the schema set by `BLUEPRINT_DB_SCHEMA`, or by `DATABASE_URL`'s own `search_path` (via `search_path` in the connection string). Never modify this table manually.
 
 ## Hard rules
 - No DDL inside Go code — `CREATE TABLE` belongs in a migration file, not in a repository method
