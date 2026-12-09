@@ -1,0 +1,53 @@
+# Backend on a single VPS with Docker Compose. Copy next to a backend.env file
+# holding the API's environment (see backend/.env.example; DATABASE_URL below
+# points at the bundled Postgres). Put a TLS reverse proxy (Caddy, nginx) in
+# front of 127.0.0.1:8080. See RUNBOOK.md → VPS with Docker Compose.
+#
+#   docker compose -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# `migrate` runs to completion before `api` starts, on every `up`.
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    # The image `backend-image.yml` publishes; or `build: ../../backend`.
+    image: ghcr.io/your-org/your-repo/backend:production
+    command: ["/migrate", "up"]
+    env_file: backend.env
+    environment:
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@db:5432/app?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: ghcr.io/your-org/your-repo/backend:production
+    restart: unless-stopped
+    env_file: backend.env
+    environment:
+      ENV: production
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@db:5432/app?sslmode=disable
+    ports:
+      - "127.0.0.1:8080:8080"   # only the reverse proxy on this host reaches it
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

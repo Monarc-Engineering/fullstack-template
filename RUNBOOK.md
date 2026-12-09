@@ -108,6 +108,8 @@ supabase init && supabase start   # local reference
 
 ### 3. Apply database migrations
 
+With a pre-deploy command configured (see [Platform recipes](#platform-recipes)), the first deploy migrates the database by itself — skip this step. To run migrations by hand instead, from a machine that can reach the database:
+
 ```bash
 # Point to production DB — either one URL…
 export DATABASE_URL='postgres://<prod-user>:<prod-password>@<prod-host>:5432/<prod-db>?sslmode=require'
@@ -140,7 +142,8 @@ Run through this before going live with any project based on this template.
 
 ### Infrastructure
 - [ ] Database backups are enabled on your PostgreSQL host (Supabase, Neon, and RDS all have this in their dashboard — turn it on)
-- [ ] Run `make migrate-up` against the production database before the first deploy, and on every subsequent deploy that includes migrations
+- [ ] The platform runs `/migrate up` as its pre-deploy step (see [Platform recipes](#platform-recipes)), or you run `make migrate-up` against production before every deploy that includes migrations
+- [ ] The API's request log shows real client IPs, not a proxy address (otherwise set `TRUSTED_PROXIES`)
 - [ ] If using R2 file uploads, CORS rules on the R2 bucket allow requests from your web domain
 
 ### Firebase
@@ -227,13 +230,27 @@ CONFIRM=yes make deploy-prod
 
 If the rebase hits conflicts, the script leaves the branch mid-rebase and prints next steps — resolve the conflicts, then run `git rebase --continue` followed by `git push --force-with-lease origin production`, or `git rebase --abort` to back out. The original branch is restored automatically on both success and abort.
 
-`make deploy-prod` only advances the branch — it does not run database migrations or build anything. Apply pending migrations against production **before** running it; see [Database migrations](#database-migrations).
+`make deploy-prod` only advances the branch — it does not build anything or talk to a platform itself. Migrations run as the platform's pre-deploy step if you configured one ([Platform recipes](#platform-recipes)); otherwise apply pending migrations against production **before** running it — see [Database migrations](#database-migrations).
 
 ---
 
 ## Deploying the backend
 
-The backend compiles to a single binary. Choose one deployment model:
+The template does not pick a host. Whatever runs the backend needs the same five things — the **deploy contract**:
+
+| | What the platform needs |
+|---|---|
+| **Image** | Build `backend/Dockerfile` (context `backend/`), or pull `ghcr.io/<owner>/<repo>/backend:<branch \| sha-…>` — see [Triggering a deploy](#triggering-a-deploy) |
+| **Start command** | `/api` (the image default). Listens on `$PORT`, default `8080` |
+| **Pre-deploy command** | `/migrate up`, run inside the platform's network with the API's env, before the new version takes traffic. A failure must stop the deploy |
+| **Health check** | `GET /health` — `200` when the database answers, `503` when it doesn't |
+| **Env** | `DATABASE_URL` (or `BLUEPRINT_DB_*`), `ENV=staging\|production`, `CORS_ALLOWED_ORIGINS`, plus the optional services you use — see [Environment variables](#environment-variables). Behind a CDN with public addresses, set `TRUSTED_PROXIES` |
+
+The process stops gracefully on `SIGTERM` (5 s to finish in-flight requests), which every platform below sends before stopping a container.
+
+Running migrations as the platform's pre-deploy step, rather than from CI or a laptop, keeps the database private: nothing outside the platform needs to reach it, and no production database URL has to live in GitHub secrets.
+
+Choose one deployment model:
 
 ### Option A — Docker (recommended)
 
@@ -268,6 +285,71 @@ ssh user@host "cd /opt/app && ./migrate-linux up && systemctl restart app"
 ### Environment injection
 
 Inject all backend environment variables as process environment (not a `.env` file) in production. Most PaaS platforms have a secrets/env UI. For self-hosted, use systemd `EnvironmentFile` or a secrets manager (AWS SSM, Doppler, 1Password Secrets Automation).
+
+### Platform recipes
+
+Each recipe maps the deploy contract onto one platform. The config files live in [`deploy/examples/`](deploy/examples/) — outside `backend/` and the repository root, so no platform picks one up by accident. Copy the one you need to where the recipe says. Use one recipe per environment: `staging` and `production` branches, or `:staging` and `:production` image tags.
+
+After the first deploy, check the client IP: send a request from your own machine and look at the `ip` field of the API's request log. If it shows a proxy address instead of yours, add that proxy's range to `TRUSTED_PROXIES`.
+
+#### Railway
+
+Builds from git.
+
+1. New service from this repo; **Settings → Root Directory** `/backend`; deploy branch `production` (a second service on `staging` for staging).
+2. Copy `deploy/examples/railway.json` to `backend/railway.json`. It builds the Dockerfile, runs `/migrate up` as the pre-deploy command, and health-checks `/health`.
+3. Add a Postgres service and set the backend's `DATABASE_URL` to the reference variable `${{Postgres.DATABASE_URL}}`. Railway sets `PORT`.
+
+#### Render
+
+Builds from git.
+
+1. Copy `deploy/examples/render.yaml` to the repository root as `render.yaml`, then **New → Blueprint** in the dashboard. It creates the web service and a Postgres database, wires `DATABASE_URL`, and prompts for the `sync: false` variables.
+2. `preDeployCommand: /migrate up` needs a paid instance type. On the free type, delete that line and run `/migrate up` from the service's shell before deploying.
+
+#### Fly.io
+
+Builds with `fly deploy`, or deploys the GHCR image.
+
+1. Copy `deploy/examples/fly.toml` to `backend/fly.toml` and set `app`. `release_command = "/migrate up"` runs in a temporary Machine with the app's secrets before the new version starts.
+2. `fly postgres create` (or any Postgres), then `fly secrets set DATABASE_URL=... CORS_ALLOWED_ORIGINS=...`.
+3. From `backend/`: `fly deploy`. To ship the CI-built image instead: `fly deploy --image ghcr.io/<owner>/<repo>/backend:production`.
+
+Fly's proxy reaches the app from private `fdaa::` addresses, which the default `TRUSTED_PROXIES` covers.
+
+#### Google Cloud Run
+
+Deploys an image from Artifact Registry.
+
+```bash
+IMAGE=REGION-docker.pkg.dev/PROJECT/REPO/backend:$(git rev-parse --short HEAD)
+gcloud builds submit backend --tag "$IMAGE"
+
+# Migrations as a Cloud Run job, executed before each service deploy
+gcloud run jobs deploy backend-migrate --image "$IMAGE" --command /migrate --args up \
+  --set-secrets DATABASE_URL=database-url:latest --region REGION
+gcloud run jobs execute backend-migrate --wait --region REGION
+
+gcloud run deploy backend --image "$IMAGE" --region REGION \
+  --set-env-vars ENV=production,CORS_ALLOWED_ORIGINS=https://app.example.com \
+  --set-secrets DATABASE_URL=database-url:latest
+```
+
+Cloud Run sets `PORT`. Reach Cloud SQL through its connector or private IP. Check the client IP as described above, and set `TRUSTED_PROXIES` to the front end's range if the log shows it.
+
+#### A VPS with Docker Compose
+
+Pulls the GHCR image.
+
+1. Copy `deploy/examples/docker-compose.prod.yml` to the server, set the image to your repository's, and put the API's environment in a `backend.env` next to it.
+2. `POSTGRES_PASSWORD=... docker compose -f docker-compose.prod.yml up -d`. The `migrate` service runs `/migrate up` to completion before `api` starts, on every `up`.
+3. Put a TLS reverse proxy (Caddy, nginx) on the host in front of `127.0.0.1:8080`. It reaches the container from a private Docker address, which the default `TRUSTED_PROXIES` covers.
+
+To deploy a new version: `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d`.
+
+#### Kubernetes and anything else
+
+Run the image's `/migrate up` as a Job (or an init step of your release tooling) before rolling out a Deployment that runs `/api` with a readiness probe on `/health`. Set `terminationGracePeriodSeconds` to at least 5 seconds.
 
 ---
 
@@ -340,7 +422,9 @@ In the workflow:
 
 ## Database migrations
 
-**Rule: always apply migrations before deploying a new backend version.**
+**Rule: always apply migrations before the new backend version takes traffic.** The usual way is the platform's pre-deploy step running the image's `/migrate up` (see [Platform recipes](#platform-recipes)). The `make` targets below run the same migrations from a checkout — for local work, or by hand against a database you can reach.
+
+The previous version keeps serving while a migration runs, so each migration must work with both the old and the new code (see [Zero-downtime migrations](#zero-downtime-migrations)).
 
 ```bash
 # Check pending migrations
@@ -405,9 +489,9 @@ cp web/.env.example web/.env.local
 ### Backend rollback
 
 ```bash
-# Redeploy the previous image tag
-docker pull <registry>/fullstack-backend:<previous-tag>
-# Update the deployment to point to the previous tag
+# Every published image is also tagged with its commit: redeploy an earlier one
+docker pull ghcr.io/<owner>/<repo>/backend:sha-<previous-commit>
+# Point the platform at that tag (or use its own rollback, e.g. Railway/Render "Redeploy", `fly releases`)
 ```
 
 If the new version introduced a migration that needs to be undone:

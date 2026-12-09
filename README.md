@@ -256,6 +256,8 @@ make deploy-prod   # rebase the `production` branch onto `main` and force-push (
 
 `staging` syncs to `main` automatically on every merge via `.github/workflows/sync-staging.yml` — no manual step needed. `production` only advances when you run `make deploy-prod`.
 
+The backend ships as one image (`backend/Dockerfile`) that any container host can run: `/api` serves, `/migrate up` runs as the platform's pre-deploy step. [RUNBOOK.md](RUNBOOK.md#platform-recipes) has recipes for Railway, Render, Fly.io, Cloud Run, a VPS with Docker Compose and Kubernetes, with starter configs in `deploy/examples/`.
+
 See [RUNBOOK.md](RUNBOOK.md#triggering-a-deploy) for the full deploy workflow, prerequisites, and platform setup.
 
 ## Testing
