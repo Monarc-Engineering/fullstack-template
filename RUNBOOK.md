@@ -171,6 +171,15 @@ This template uses two branches as deploy triggers, kept separate from `main`:
 
 Configure your hosting platforms (Vercel, Railway, Fly.io, etc.) to auto-deploy from these branches — `staging` for the staging environment, `production` for production — rather than from `main`. That way merges to `main` land safely, staging always reflects the latest `main`, and a production deploy only fires when you explicitly advance `production`.
 
+Each push to these branches also publishes the backend image (`.github/workflows/backend-image.yml`) to GitHub Container Registry, tagged with the branch and the commit:
+
+```
+ghcr.io/<owner>/<repo>/backend:staging      ghcr.io/<owner>/<repo>/backend:sha-<commit>
+ghcr.io/<owner>/<repo>/backend:production
+```
+
+Platforms that deploy a prebuilt image (Fly.io, Cloud Run, ECS, Kubernetes, a VPS) pull a tag from there; platforms that build from git (Railway, Render) ignore it. The workflow never contacts a hosting provider. In a private repository the package is private too — give the platform a registry token with `read:packages`. On pull requests the same workflow only builds the image, migrates a throwaway Postgres with it and checks `/health`; nothing is pushed.
+
 ### Staging (automatic)
 
 `.github/workflows/sync-staging.yml` runs on every push to `main` (i.e. every merge) and calls `scripts/sync-staging.sh`, which:

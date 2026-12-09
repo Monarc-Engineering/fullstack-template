@@ -117,6 +117,7 @@ fullstack-template/
 ├── .github/
 │   └── workflows/
 │       ├── backend-ci.yml / web-ci.yml / mobile-ci.yml  # Per-layer CI on PRs
+│       ├── backend-image.yml          # Builds and smoke-tests the backend image on PRs; publishes it to GHCR from `staging`/`production`
 │       ├── labeler.yml                # Auto-labels PRs by changed path
 │       └── sync-staging.yml           # Auto-syncs `staging` to `main` on every merge
 ├── scripts/
