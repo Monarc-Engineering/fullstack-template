@@ -22,6 +22,7 @@ A production-ready fullstack starter. Clone it, rename things, and focus on your
 
 - **Go backend** with Gin, structured into clean `cmd/` and `internal/` layers (domain → usecase → infrastructure → transport)
 - **Next.js 16 web app** with React 19, TypeScript 5, Tailwind CSS 4, tRPC, and Firebase Auth with server-side session cookies
+- **Linux desktop app** — a thin Electron shell around the web app, with Google sign-in through the system browser ([`desktop/README.md`](desktop/README.md))
 - **Android mobile app** with Kotlin 2.2, Jetpack Compose BOM 2026.02, and Material3
 - **PostgreSQL 16** managed via Docker Compose with goose migrations
 - **Hot reload** on both web (`pnpm dev`) and backend ([Air](https://github.com/air-verse/air))
@@ -163,6 +164,7 @@ fullstack-template/
 │   ├── lib/                     # Pure utilities and non-React helpers
 │   ├── server/                  # tRPC routers and server-side logic
 │   └── .env.example
+├── desktop/                     # Electron shell around the deployed web app
 └── mobile/
     ├── docs/                    # Topic docs: compose-conventions, architecture, …
     ├── app/src/main/java/com/company/template/

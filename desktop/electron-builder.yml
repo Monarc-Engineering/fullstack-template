@@ -1,0 +1,19 @@
+appId: com.company.template
+productName: App
+directories:
+  output: release
+files:
+  - dist/**
+  - "!dist/**/*.test.js"
+  - assets/**
+protocols:
+  - name: App
+    schemes: [company-template]
+linux:
+  executableName: company-template
+  category: Office
+  # Not AppImage: it isn't installed, so sign-in links (Google sign-in) can't find it.
+  target: [pacman, deb]
+pacman:
+  # The defaults name packages Arch has dropped and this app doesn't use.
+  depends: [gtk3, nss, alsa-lib, libnotify, xdg-utils]

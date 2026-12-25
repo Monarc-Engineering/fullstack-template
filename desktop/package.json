@@ -1,0 +1,26 @@
+{
+  "name": "company-template-desktop",
+  "productName": "App",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop app: a thin Electron shell around the deployed web app",
+  "homepage": "https://app.example.com",
+  "author": "Company <hello@example.com>",
+  "main": "dist/main.js",
+  "desktopName": "company-template.desktop",
+  "scripts": {
+    "build": "tsc",
+    "dev": "APP_URL_OVERRIDE=${APP_URL_OVERRIDE:-http://localhost:3000} pnpm dev:live",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dist": "tsc && electron-builder",
+    "dev:live": "tsc && node scripts/register-protocol.mjs && electron ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

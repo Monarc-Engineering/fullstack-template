@@ -1,6 +1,6 @@
 ---
 topic: auth
-last_verified: 2026-12-10
+last_verified: 2026-12-25
 sources:
   - lib/session.ts
   - lib/session-cookie.ts
@@ -21,6 +21,15 @@ sources:
   - features/auth/components/LoginForm.tsx
   - features/auth/components/RegisterForm.tsx
   - features/auth/components/GoogleSignInButton.tsx
+  - features/auth/components/GoogleReturn.tsx
+  - features/auth/components/DesktopSignIn.tsx
+  - features/auth/hooks/useGoogleSession.ts
+  - lib/google-sign-in.ts
+  - lib/sealed-handoff.ts
+  - lib/desktop.ts
+  - app/api/google-sign-in/route.ts
+  - app/(auth)/login/google/page.tsx
+  - app/(auth)/desktop/sign-in/page.tsx
   - features/auth/components/UserMenu.tsx
   - features/auth/hooks/useSession.ts
   - features/auth/hooks/useSignOut.ts
@@ -41,12 +50,34 @@ Firebase Auth end to end, with **Firebase session cookies** for the server. No N
 
 ## Sign-in flow
 
-1. The browser signs in with the Firebase client SDK (`signInWithEmailAndPassword`, `createUserWithEmailAndPassword`, or `signInWithPopup` with Google).
+1. The browser signs in with the Firebase client SDK (`signInWithEmailAndPassword`, `createUserWithEmailAndPassword`, or `signInWithCredential` with Google's token; see [Google sign-in](#google-sign-in)).
 2. `completeSignIn(user)` (`features/auth/complete-sign-in.ts`) gets the user's ID token and calls the `startSession(idToken)` Server Action.
 3. `createSession` (`lib/session.ts`) verifies the ID token with firebase-admin, **refuses it unless the sign-in happened in the last 5 minutes** (Firebase's guidance — a token stolen later can't become a long session), mints a session cookie with `createSessionCookie`, and sets it.
 4. If the server refuses, `completeSignIn` signs out of Firebase too, so the browser and the server never disagree.
 5. With the session set, `startSession` calls `ensureUser(idToken)` (`lib/ensure-user.ts`): `POST /api/v1/me` creates the user's record in the API **if it doesn't exist**, and leaves an existing one untouched. It runs on sign-up and on every sign-in, since "Continue with Google" can't tell the two apart. A failure goes to Sentry and doesn't block sign-in; the next sign-in creates the record.
 6. The form navigates to its `redirectTo` and calls `router.refresh()`.
+
+## Google sign-in
+
+Google sign-in happens in the same tab everywhere, plain-http localhost included; there are no popups. It's our own OAuth authorization code flow with PKCE (`lib/google-sign-in.ts`), not Firebase's redirect, which only works over https:
+
+1. The button stores a `state`, a PKCE verifier and its `redirectTo` in `sessionStorage`, then goes to Google (`prompt=select_account`).
+2. Google returns to `/login/google`, where `GoogleReturn` checks the state and posts the code to `/api/google-sign-in`. That route adds `GOOGLE_CLIENT_SECRET` and returns Google's access token.
+3. `useGoogleSession` calls Firebase's `signInWithCredential`, then `completeSignIn(user)`, and goes to where the visitor was headed.
+
+Cancelling at Google goes quietly back to sign-in. Other failures show their code: `not-configured` means the client ID or secret isn't set, `invalid_client` that they don't match.
+
+**Setup.** The OAuth client is the "Web client" Firebase created (Google Cloud console → APIs & Services → Credentials). It must be that one: Firebase refuses tokens from other clients. Every origin needs `<origin>/login/google` in its **Authorised redirect URIs**, or Google shows `redirect_uri_mismatch`.
+
+## Google sign-in in the desktop app
+
+Google refuses to sign people in inside an embedded window, so the desktop app (`desktop/`, see its README) uses the system browser:
+
+1. In the app, `window.desktopApp` exists (`lib/desktop.ts`). `GoogleSignInButton` makes a one-time key pair (`lib/sealed-handoff.ts`) and calls `startSignIn(key)`; the shell opens `/desktop/sign-in#key=…` in the browser.
+2. `DesktopSignIn` goes straight on to Google. `GoogleReturn` seals the access token to the key and follows `company-template://sign-in?sealed=…`, leaving the browser's own account as it was.
+3. The shell passes the sealed value to the waiting page, which opens it and starts the session with `useGoogleSession`.
+
+Only the page that made the key can open the result, so another program that sees the link learns nothing.
 
 ## Returning to where the visitor was headed
 
@@ -139,6 +170,8 @@ Login and Register pages render a centered `Card` containing `GoogleSignInButton
 | `FIREBASE_PROJECT_ID` | Firebase project ID (server-side). Used when `FIREBASE_SERVICE_ACCOUNT_JSON` is absent and ADC is available (GCP). |
 | `NEXT_PUBLIC_FIREBASE_API_KEY` | Firebase web API key. |
 | `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Firebase auth domain. |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | OAuth client ID for Google sign-in (the Web client Firebase created). |
+| `GOOGLE_CLIENT_SECRET` | That client's secret. Server-side only. |
 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Firebase project ID (client-side). |
 | `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Firebase storage bucket. |
 | `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase messaging sender ID. |

@@ -7,6 +7,7 @@
 | Backend | Go 1.26, Gin, `database/sql` + pgx v5 stdlib |
 | Database | PostgreSQL 16 via Docker Compose |
 | Mobile | Android, Kotlin 2.2, Jetpack Compose BOM 2026.02, Material3 |
+| Desktop | Electron 45, TypeScript 5, electron-builder — a thin shell around the deployed web app |
 | Dev tools | pnpm, Air (Go hot reload), Testcontainers, Gradle 9.4 |
 
 ## Run commands
@@ -24,6 +25,9 @@ cd web && pnpm test:watch       # watch mode during TDD
 cd mobile && ./gradlew assembleDebug          # build Android APK
 cd mobile && ./gradlew lint && ./gradlew test # mobile quality gate
 cd mobile && ./gradlew connectedAndroidTest   # instrumented tests (emulator/device required)
+
+cd desktop && pnpm dev                       # desktop app against web dev on :3000 (see desktop/README.md)
+cd desktop && pnpm typecheck && pnpm test    # desktop quality gate
 ```
 
 ## Migration commands (run from backend/)
@@ -111,6 +115,10 @@ backend/
 web/
   app/                          # Next.js App Router
   CLAUDE.md → AGENTS.md         # web-specific rules (read before writing Next.js)
+desktop/
+  src/config.ts                 # site address, start page and link scheme — change per product
+  src/main.ts                   # windows, link policy, sign-in links
+  src/preload.ts                # window.desktopApp; typed in web/lib/desktop.ts
 mobile/
   app/src/main/java/com/company/template/
     MainActivity.kt             # single entry point, Compose root

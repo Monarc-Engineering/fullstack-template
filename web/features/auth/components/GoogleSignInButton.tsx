@@ -1,76 +1,97 @@
 'use client'
 
-import { useState } from 'react'
-import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth'
-import { useRouter } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { getFirebaseAuth } from '@/lib/firebase'
-import { completeSignIn } from '../complete-sign-in'
-
-const POPUP_DISMISSED = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request'])
+import { desktopBridge } from '@/lib/desktop'
+import { googleSignInUrl } from '@/lib/google-sign-in'
+import { createHandoff, type Handoff } from '@/lib/sealed-handoff'
+import { useGoogleSession } from '../hooks/useGoogleSession'
+import { GoogleIcon } from './GoogleIcon'
 
 export interface GoogleSignInButtonProps {
   /** Where to go once signed in; already checked with safeRedirect. */
   redirectTo?: string
 }
 
+/**
+ * Signs in with Google in this tab, never a popup: the page goes to Google's
+ * account picker, and Google sends it back to /login/google (GoogleReturn),
+ * which finishes the sign-in.
+ *
+ * Google refuses to sign people in inside the desktop app's window, so there
+ * the system browser does it (DesktopSignIn) and hands the result back sealed.
+ */
 export function GoogleSignInButton({ redirectTo = '/dashboard' }: GoogleSignInButtonProps) {
-  const router = useRouter()
+  const startSession = useGoogleSession()
   const [isPending, setIsPending] = useState(false)
+  /** The desktop app's sign-in under way in the browser. */
+  const handoff = useRef<Handoff | null>(null)
+  const [inBrowser, setInBrowser] = useState(false)
+
+  function failed(err: unknown) {
+    console.error('Google sign-in failed', err)
+    toast.error('Google sign-in failed.', { description: (err as { code?: string }).code ?? 'Please try again.' })
+  }
+
+  useEffect(
+    () =>
+      desktopBridge()?.onSignIn(async (sealed) => {
+        if (!handoff.current) return
+        setIsPending(true)
+        try {
+          const accessToken = await handoff.current.open(sealed)
+          handoff.current = null
+          setInBrowser(false)
+          await startSession(accessToken, redirectTo)
+        } catch (err) {
+          failed(err)
+        } finally {
+          setIsPending(false)
+        }
+      }),
+    // One subscription for the page's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+
+  // Coming back with the Back button can restore the page as it was left, still waiting.
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => event.persisted && setIsPending(false)
+    window.addEventListener('pageshow', restored)
+    return () => window.removeEventListener('pageshow', restored)
+  }, [])
 
   async function handleClick() {
     setIsPending(true)
     try {
-      const result = await signInWithPopup(getFirebaseAuth(), new GoogleAuthProvider())
-      if (await completeSignIn(result.user)) {
-        router.push(redirectTo)
-        router.refresh()
+      const desktop = desktopBridge()
+      if (desktop) {
+        handoff.current = await createHandoff()
+        await desktop.startSignIn(handoff.current.key)
+        setInBrowser(true)
+        // Ready to press again, in case they closed the browser.
+        setIsPending(false)
       } else {
-        toast.error('Sign-in failed. Please try again.')
+        window.location.assign(await googleSignInUrl({ callbackUrl: redirectTo }))
       }
     } catch (err) {
-      const code = (err as { code?: string }).code
-      if (!code || !POPUP_DISMISSED.has(code)) {
-        toast.error('Sign-in failed. Please try again.')
-      }
-    } finally {
+      failed(err)
       setIsPending(false)
     }
   }
 
   return (
-    <Button
-      type="button"
-      variant="outline"
-      className="w-full"
-      onClick={handleClick}
-      disabled={isPending}
-    >
-      <svg
-        className="mr-2 h-4 w-4"
-        aria-hidden="true"
-        focusable="false"
-        viewBox="0 0 24 24"
-      >
-        <path
-          d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-          fill="#4285F4"
-        />
-        <path
-          d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-          fill="#34A853"
-        />
-        <path
-          d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-          fill="#FBBC05"
-        />
-        <path
-          d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-          fill="#EA4335"
-        />
-      </svg>
-      {isPending ? 'Signing in…' : 'Continue with Google'}
-    </Button>
+    <>
+      <Button type="button" variant="outline" className="w-full" onClick={handleClick} disabled={isPending}>
+        <GoogleIcon />
+        {isPending ? 'Signing in…' : 'Continue with Google'}
+      </Button>
+      {inBrowser && (
+        <p role="status" className="text-center text-sm text-muted-foreground">
+          Finish signing in in your browser, then come back here.
+        </p>
+      )}
+    </>
   )
 }

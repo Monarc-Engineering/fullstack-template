@@ -9,6 +9,8 @@ sources:
   - app/global-error.tsx
   - app/(auth)/login/page.tsx
   - app/(auth)/register/page.tsx
+  - app/(auth)/login/google/page.tsx
+  - app/(auth)/desktop/sign-in/page.tsx
   - app/(dashboard)/layout.tsx
   - app/(dashboard)/dashboard/page.tsx
   - app/(dashboard)/dashboard/ProfileCard.tsx
@@ -56,6 +58,8 @@ Use `(groupName)/` to group routes without affecting the URL. The project curren
 app/
   (auth)/
     login/page.tsx      → /login    (Server Component; LoginForm + GoogleSignInButton)
+    login/google/page.tsx → /login/google (Google's return address; finishes Google sign-in)
+    desktop/sign-in/page.tsx → /desktop/sign-in (opened in the browser by the desktop app; docs/auth.md)
     register/page.tsx   → /register (Server Component; RegisterForm + GoogleSignInButton)
   (dashboard)/
     layout.tsx          → shared layout: SidebarProvider + AppSidebar + SidebarInset;

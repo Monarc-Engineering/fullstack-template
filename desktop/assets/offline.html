@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'" />
+    <title>Offline</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { margin: 0; height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; font: 16px system-ui, sans-serif; text-align: center; }
+      h1 { margin: 0; font-size: 22px; }
+      p { margin: 0 0 8px; opacity: 0.7; }
+      a { padding: 10px 20px; border-radius: 8px; background: CanvasText; color: Canvas; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <h1>Can’t reach the server</h1>
+    <p>Check your internet connection, then try again.</p>
+    <a id="retry" href="#">Try again</a>
+    <script src="offline.js"></script>
+  </body>
+</html>
