@@ -79,6 +79,7 @@ Production accounts required:
 | `NEXT_PUBLIC_FIREBASE_API_KEY` | Yes | Firebase client config |
 | `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Yes | Firebase client config |
 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Yes | Firebase client config |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | For Google sign-in | The Web client Firebase created (`web/docs/auth.md`) |
 | `BACKEND_URL` | Yes | Go backend URL (server-side only) |
 | `NEXT_PUBLIC_BACKEND_URL` | Yes | Go backend URL (client-side) |
 | `NEXT_PUBLIC_SITE_URL` | Yes (production) | Canonical URL, e.g. `https://app.example.com` — metadata, robots.txt, sitemap, manifest |
@@ -112,6 +113,10 @@ supabase init && supabase start   # local reference
 5. Project settings → Service accounts → Generate new private key → download JSON.
 6. Minify to a single line: `jq -c . < service-account.json` → set as `FIREBASE_SERVICE_ACCOUNT_JSON`.
 
+7. For Google sign-in on the web, open Google Cloud console → APIs & Services → Credentials → the Web client Firebase created:
+   - Copy its ID and secret into `NEXT_PUBLIC_GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+   - Under **Authorised redirect URIs**, add `<origin>/login/google` for `http://localhost:3000`, staging and production.
+
 ### 3. Apply database migrations
 
 With a pre-deploy command configured (see [Platform recipes](#platform-recipes)), the first deploy migrates the database by itself — skip this step. To run migrations by hand instead, from a machine that can reach the database:
@@ -141,6 +146,7 @@ Run through this before going live with any project based on this template.
 
 ### Configuration
 - [ ] `NEXT_PUBLIC_SITE_URL` is the production URL, and staging sets `NEXT_PUBLIC_NO_INDEX=true` (check `/robots.txt` on each)
+- [ ] Google sign-in is configured: the client ID and secret are set, and `<origin>/login/google` is an authorised redirect URI on staging and production
 - [ ] `ENV` is set to `production` — enables JSON logging and disables `/debug/pprof` and `/admin/queues`
 - [ ] `CORS_ALLOWED_ORIGINS` lists your exact domain(s) — never `*` in production
 - [ ] `BLUEPRINT_DB_SSLMODE` is `require`

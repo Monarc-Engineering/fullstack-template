@@ -1,73 +1,76 @@
-import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { signInWithPopup } from 'firebase/auth'
+import { googleSignInUrl } from '@/lib/google-sign-in'
 import { GoogleSignInButton } from '../components/GoogleSignInButton'
 
-vi.mock('firebase/auth', () => ({
-  signInWithPopup: vi.fn(),
-  GoogleAuthProvider: class {
-    constructor() {}
-  },
+const startSession = vi.hoisted(() => vi.fn())
+vi.mock('../hooks/useGoogleSession', () => ({ useGoogleSession: () => startSession }))
+vi.mock('@/lib/google-sign-in', () => ({ googleSignInUrl: vi.fn() }))
+vi.mock('@/lib/sealed-handoff', () => ({
+  createHandoff: async () => ({ key: 'app-key', open: async (sealed: string) => `opened ${sealed}` }),
 }))
+const toastError = vi.hoisted(() => vi.fn())
+vi.mock('sonner', () => ({ toast: { error: toastError } }))
 
-vi.mock('@/lib/firebase', () => ({
-  getFirebaseAuth: vi.fn(),
-}))
-
-const flow = vi.hoisted(() => ({ completeSignIn: vi.fn(), push: vi.fn(), refresh: vi.fn(), toastError: vi.fn() }))
-
-vi.mock('../complete-sign-in', () => ({ completeSignIn: flow.completeSignIn }))
-
-vi.mock('sonner', () => ({ toast: { error: flow.toastError } }))
-
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: flow.push, refresh: flow.refresh }),
-}))
+const button = () => screen.getByRole('button', { name: /continue with google/i })
 
 describe('GoogleSignInButton', () => {
-  it('renders the Google sign-in button', () => {
-    render(<GoogleSignInButton />)
-    expect(screen.getByRole('button', { name: /continue with google/i })).toBeInTheDocument()
+  beforeEach(() => vi.clearAllMocks())
+
+  it('leaves for Google in this tab, remembering where to go after', async () => {
+    // A hash address: jsdom can follow it.
+    vi.mocked(googleSignInUrl).mockResolvedValue('#google')
+    const open = vi.spyOn(window, 'open')
+    render(<GoogleSignInButton redirectTo="/jobs" />)
+    await userEvent.click(button())
+    await vi.waitFor(() => expect(window.location.hash).toBe('#google'))
+    expect(googleSignInUrl).toHaveBeenCalledWith({ callbackUrl: '/jobs' })
+    expect(open).not.toHaveBeenCalled()
   })
 
-  describe('clicking', () => {
-    beforeEach(() => vi.clearAllMocks())
-
-    it('starts the server session and goes to the dashboard', async () => {
-      const firebaseUser = { uid: 'g1' }
-      vi.mocked(signInWithPopup).mockResolvedValue({ user: firebaseUser } as never)
-      flow.completeSignIn.mockResolvedValue(true)
-      render(<GoogleSignInButton />)
-      await userEvent.setup().click(screen.getByRole('button', { name: /continue with google/i }))
-      await vi.waitFor(() => expect(flow.push).toHaveBeenCalledWith('/dashboard'))
-      expect(flow.completeSignIn).toHaveBeenCalledWith(firebaseUser)
-    })
-
-    it('shows an error when the server refuses the session', async () => {
-      vi.mocked(signInWithPopup).mockResolvedValue({ user: { uid: 'g1' } } as never)
-      flow.completeSignIn.mockResolvedValue(false)
-      render(<GoogleSignInButton />)
-      await userEvent.setup().click(screen.getByRole('button', { name: /continue with google/i }))
-      await vi.waitFor(() => expect(flow.toastError).toHaveBeenCalled())
-      expect(flow.push).not.toHaveBeenCalled()
-    })
-
-    it('says nothing when the user closes the popup', async () => {
-      vi.mocked(signInWithPopup).mockRejectedValue({ code: 'auth/popup-closed-by-user' })
-      render(<GoogleSignInButton />)
-      await userEvent.setup().click(screen.getByRole('button', { name: /continue with google/i }))
-      await vi.waitFor(() => expect(signInWithPopup).toHaveBeenCalled())
-      expect(flow.toastError).not.toHaveBeenCalled()
-    })
+  it('says why when it can’t leave, and can be pressed again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(googleSignInUrl).mockRejectedValue(Object.assign(new Error(), { code: 'not-configured' }))
+    render(<GoogleSignInButton redirectTo="/jobs" />)
+    await userEvent.click(button())
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith('Google sign-in failed.', { description: 'not-configured' }))
+    expect(button()).toBeEnabled()
   })
 
-  it('goes back to where the visitor was headed', async () => {
-    vi.clearAllMocks()
-    flow.completeSignIn.mockResolvedValue(true)
-    vi.mocked(signInWithPopup).mockResolvedValue({ user: { uid: 'g1' } } as never)
-    render(<GoogleSignInButton redirectTo="/settings?tab=billing" />)
-    await userEvent.setup().click(screen.getByRole('button', { name: /continue with google/i }))
-    await vi.waitFor(() => expect(flow.push).toHaveBeenCalledWith('/settings?tab=billing'))
+  describe('in the desktop app', () => {
+    let comeBack: (sealed: string) => void
+    const startSignIn = vi.fn()
+
+    beforeEach(() => {
+      window.desktopApp = {
+        startSignIn,
+        onSignIn: (callback) => {
+          comeBack = callback
+          return () => {}
+        },
+      }
+    })
+    afterEach(() => {
+      delete window.desktopApp
+    })
+
+    it('signs in through the system browser with what it hands back', async () => {
+      render(<GoogleSignInButton redirectTo="/jobs" />)
+      await userEvent.click(button())
+      expect(await screen.findByRole('status')).toBeInTheDocument()
+      expect(startSignIn).toHaveBeenCalledWith('app-key')
+      expect(googleSignInUrl).not.toHaveBeenCalled()
+
+      comeBack('sealed')
+      await vi.waitFor(() => expect(startSession).toHaveBeenCalledWith('opened sealed', '/jobs'))
+    })
+
+    it('ignores a sign-in it never asked for', async () => {
+      render(<GoogleSignInButton redirectTo="/jobs" />)
+      comeBack('sealed')
+      await Promise.resolve()
+      expect(startSession).not.toHaveBeenCalled()
+    })
   })
 })
