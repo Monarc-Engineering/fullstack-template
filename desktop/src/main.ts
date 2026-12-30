@@ -29,6 +29,8 @@ const PERMISSIONS = new Set(['clipboard-read', 'clipboard-sanitized-write', 'ful
 let mainWindow: BrowserWindow | null = null
 /** The page waiting for a sign-in to come back from the browser. */
 let signingIn: WebContents | null = null
+/** The product page each window failed to load, for the offline page to try again. */
+const failedPages = new WeakMap<WebContents, string>()
 
 const isApp = (url: string) => URL.parse(url)?.origin === APP_URL.origin
 
@@ -81,7 +83,8 @@ function guard(contents: WebContents) {
   contents.on('did-fail-load', (_event, code, _description, url, isMainFrame) => {
     const ABORTED = -3 // replaced by another navigation, not a failure
     if (!isMainFrame || code === ABORTED || !isApp(url)) return
-    void contents.loadFile(path.join(ASSETS, 'offline.html'), { query: { url } })
+    failedPages.set(contents, url)
+    void contents.loadFile(path.join(ASSETS, 'offline.html'))
   })
 
   // Electron silently refuses to close a page with unsaved work; ask, as a browser does.
@@ -157,6 +160,12 @@ if (!app.requestSingleInstanceLock()) {
     signingIn = event.sender
     // In the fragment, the key stays out of server logs.
     await shell.openExternal(new URL(`/desktop/sign-in#key=${key}`, APP_URL).href)
+  })
+
+  ipcMain.on('offline:retry', ({ sender }) => {
+    const url = failedPages.get(sender)
+    // Another failure is shown by did-fail-load.
+    if (url) sender.loadURL(url).catch(() => {})
   })
 
   void app.whenReady().then(() => {
