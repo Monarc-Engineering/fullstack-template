@@ -1,2 +1,15 @@
 allowBuilds:
   electron-winstaller: false
+
+# Security floors (Dependabot): electron-builder's latest release still asks for
+# tar 7 and minimatch 9/10, which have no patched release. Each entry matches only
+# the vulnerable range; drop it when `pnpm why <pkg>` shows patched versions
+# without it.
+overrides:
+  # app-builder-lib and node-gyp only call create()/extract(), which v8 keeps.
+  # v8 needs Node 22 or later.
+  "tar@<8.2.1": ^8.2.1
+  # Callers use the named exports, which v11 keeps. 3.x and 5.x are not affected.
+  "minimatch@>=7.0.0 <11.0.25": ^11.0.25
+  # app-builder-lib pins ~7.7; 7.8.6 is the same major.
+  "semver@>=7.0.0 <7.8.6": ^7.8.6
