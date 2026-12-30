@@ -1,0 +1,98 @@
+name: CodeQL
+
+# Code scanning. This replaces GitHub's default setup, which can't build the
+# Android app: that needs a google-services.json, which isn't in the repository.
+# GitHub refuses these results while default setup is on (Settings > Advanced
+# Security > Code scanning).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * 1"
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    # Private repositories need a paid plan for code scanning. With one, drop this line.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: go
+            build-mode: autobuild
+          - language: javascript-typescript
+            build-mode: none
+          - language: java-kotlin
+            build-mode: manual
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Go
+        if: matrix.language == 'go'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Set up JDK 17
+        if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: temurin
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      # The scan only compiles the app, so a placeholder Firebase config is
+      # enough, and pull requests from forks, which get no secrets, work too.
+      - name: Build the Android app
+        if: matrix.language == 'java-kotlin'
+        working-directory: mobile
+        run: |
+          app_id=$(sed -n 's/.*applicationId = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          cat > app/google-services.json <<JSON
+          {
+            "project_info": { "project_number": "1", "project_id": "placeholder" },
+            "client": [{
+              "client_info": {
+                "mobilesdk_app_id": "1:1:android:1",
+                "android_client_info": { "package_name": "$app_id" }
+              },
+              "api_key": [{ "current_key": "placeholder" }]
+            }],
+            "configuration_version": "1"
+          }
+          JSON
+          chmod +x gradlew
+          # CodeQL only sees code compiled during this step, so nothing may come from a cache.
+          ./gradlew compileDebugKotlin compileDebugJavaWithJavac --no-daemon --no-build-cache --rerun-tasks
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"

@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
 // All the web app can ask of the shell. Its other half is DesktopBridge in
@@ -12,3 +13,9 @@ contextBridge.exposeInMainWorld('desktopApp', {
     return () => ipcRenderer.off('sign-in:sealed', listener)
   },
 })
+
+// Only the offline page (assets/offline.html) is a file. It asks for a retry
+// without naming an address: main.ts knows which page failed.
+if (location.protocol === 'file:') {
+  contextBridge.exposeInMainWorld('offlinePage', { retry: () => ipcRenderer.send('offline:retry') })
+}

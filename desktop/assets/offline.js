@@ -1,4 +1,4 @@
-// main.ts passes the address that failed.
-const url = new URLSearchParams(location.search).get('url')
-if (url) document.getElementById('retry').href = url
-addEventListener('online', () => url && location.assign(url))
+// preload.ts provides offlinePage; main.ts knows which page to load again.
+const retry = () => window.offlinePage.retry()
+document.getElementById('retry').addEventListener('click', retry)
+addEventListener('online', retry)
